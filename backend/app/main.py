@@ -2,9 +2,11 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.core.auth import AuthError
+from app.modules.communities.router import router as communities_router
 from app.modules.users.router import router as users_router
 
 app = FastAPI(title="Community API")
+app.include_router(communities_router)
 app.include_router(users_router)
 
 
