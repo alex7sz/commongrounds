@@ -1,0 +1,6 @@
+// Release builds (archives for TestFlight / App Store) talk to the deployed backend on Google Cloud Run.
+// Debug builds keep using Base.xcconfig / Local.xcconfig (localhost or a tunnel).
+#include "Base.xcconfig"
+
+// `https:/$()/` is how a double slash is written in an .xcconfig (a bare // starts a comment).
+API_BASE_URL = https:/$()/api-267959416894.europe-west1.run.app

@@ -40,6 +40,7 @@
 		4B80F98EC566247C8AFDF57F /* CommunityApp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CommunityApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		69CB009FB9FF5DD9FD4D4C86 /* CommunityApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CommunityApp.entitlements; sourceTree = "<group>"; };
 		6DA427A51F6CAECA7B110A8F /* AuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthStore.swift; sourceTree = "<group>"; };
+		72D6A42CD2F5A15215E8B2CD /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		72ECD6FBAC04C99AA3D43678 /* NewsfeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewsfeedView.swift; sourceTree = "<group>"; };
 		75060E4012B79724B49A95AE /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 		7FF589D07AA993D1D79701B8 /* SkillsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkillsView.swift; sourceTree = "<group>"; };
@@ -116,6 +117,7 @@
 			isa = PBXGroup;
 			children = (
 				75060E4012B79724B49A95AE /* Base.xcconfig */,
+				72D6A42CD2F5A15215E8B2CD /* Release.xcconfig */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -363,7 +365,7 @@
 		};
 		172AC540A9FCBF6EA2310952 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 75060E4012B79724B49A95AE /* Base.xcconfig */;
+			baseConfigurationReference = 72D6A42CD2F5A15215E8B2CD /* Release.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
