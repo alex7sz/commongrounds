@@ -8,8 +8,18 @@ JSON is snake_case; ids are UUIDs; times are ISO 8601 with time zone. Errors: `{
 | Method, path | What |
 |---|---|
 | `POST /auth/apple` `{identity_token, name?}` | Sign in with Apple → `{access_token, user_id}` |
+| `POST /auth/email/register` `{email, password, name}` | Create a regular email account and sign in |
+| `POST /auth/email/login` `{email, password}` | Sign in with a regular email account |
+| `POST /auth/email/verify` `{token}` | Consume a one-time email verification token |
+| `POST /auth/password-reset/request` `{email}` | Send a password reset email (always returns a generic response) |
+| `POST /auth/password-reset/confirm` `{token, new_password}` | Consume a one-time password reset token |
+| `POST /auth/charity/register` `{email, password, name, legal_name, website_url, donation_url, city, demo_code?}` | Create a charity account; pending until verified, except the local-only demo code |
 | `POST /auth/dev` `{name}` | Dev login (only `DEV_LOGIN=1`, else 404); one user per name |
-| `GET /me` | `{id, name, created_at}` |
+| `GET /me` | `{id, name, email, account_type, created_at}` |
+| `GET /me/charity` | Current charity profile, including `verification_status` and external donation link |
+| `POST /charities/{id}/verify` (`X-Admin-Token`) | Verify a charity when the backend has an admin token configured |
+| `GET /admin/charities/pending` (`X-Admin-Token`) | List pending charity applications for review |
+| `POST /charities/{id}/reject` (`X-Admin-Token`) | Reject a charity application |
 | `POST /communities` `{name, description?, kind, lat, lon, radius_m, boundary?}` | Create; creator becomes admin; community chat created. `boundary` = GeoJSON Polygon/MultiPolygon (≤ 5000 points). 409 if the same community already exists (same type + name within 25 km, or city/neighborhood center within 500 m) |
 | `PATCH /communities/{id}` `{name?, description?, lat?+lon?, radius_m?, boundary?}` | Admin only (403). Omitted = unchanged, `boundary: null` clears. Seeded communities (`slug`) refuse location fields (403) |
 | `DELETE /communities/{id}` | Admin only; 403 for seeded communities; cascades members, chat, posts |
@@ -51,7 +61,8 @@ is_member, role, chat_id, posted_event_count, impact[{slug,name,unit,amount}]` (
 ## Tables (after V5)
 | Table | Key columns / rules |
 |---|---|
-| `users` | `apple_sub` unique (`dev:<name>` for dev logins, `seed-user-N` for seed users), `name` |
+| `users` | Nullable unique `apple_sub`, optional unique email, optional scrypt password hash, `account_type` (`member` or `charity`), `name` |
+| `charities` | One profile per charity account: legal name, official website/donation URLs, city, and pending/verified status |
 | `communities` | `location` geography point + `radius_m` (≤ 100 km), `boundary` jsonb GeoJSON outline (nullable), `kind` city/neighborhood/interest, `slug` unique nullable |
 | `memberships` | (community, user), `role` member/admin |
 | `events` | all posts: `kind` event/need/offer, `status` (per kind, DB-checked), `type`, `place`, `location`, `starts_at`, `capacity`, `posted_at`/`caption`/`story` (only when kind=event and took_place) |

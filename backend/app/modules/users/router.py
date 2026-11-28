@@ -1,14 +1,111 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+import hmac
+import logging
+import secrets
+import smtplib
+import uuid
+from datetime import UTC, datetime, timedelta
+from email.message import EmailMessage
+from urllib.parse import urlparse
+
+from fastapi import APIRouter, Depends, HTTPException, Header
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import auth
 from app.core.config import settings
 from app.core.db import get_session
-from app.modules.users.models import User
-from app.modules.users.schemas import AppleLoginIn, DevLoginIn, TokenOut, UserOut
+from app.modules.users import charity_trust as trust
+from app.modules.users.models import AuthToken, Charity, CharityReport, User
+from app.modules.users.schemas import (
+    AppleLoginIn, AuthActionOut, CharityOut, CharityRegisterIn, CharityReviewOut,
+    DevLoginIn, EmailLoginIn, ReportIn, EmailRegisterIn, PasswordResetConfirmIn, PasswordResetRequestIn, TokenIn,
+    TokenOut, UserOut,
+)
 
 router = APIRouter()
+
+
+def _email(value: str) -> str:
+    value = value.strip().lower()
+    if "@" not in value or value.startswith("@") or value.endswith("@"):
+        raise HTTPException(status_code=422, detail="Enter a valid email address")
+    return value
+
+
+def _url(value: str, field: str) -> str:
+    parsed = urlparse(value.strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise HTTPException(status_code=422, detail=f"{field} must be an http(s) URL")
+    return value.strip()
+
+
+_FREE_MAIL = {"gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "icloud.com",
+              "me.com", "gmx.de", "gmx.net", "web.de", "t-online.de", "o2mail.de", "proton.me", "protonmail.com"}
+REPORTS_TO_SUSPEND = 3
+
+
+def _domain_matches(email: str, website_url: str) -> bool:
+    """True when the email lives on the charity's own website domain."""
+    mail = email.rsplit("@", 1)[-1].lower()
+    return bool(mail) and mail not in _FREE_MAIL and "." in mail and trust.same_site(mail, trust.host_of(website_url))
+
+
+def _maybe_verify(charity: Charity, user: User) -> bool:
+    """Verified badge needs ALL of: confirmed email on the charity's domain, and proof the site is theirs."""
+    if charity.verification_status == "pending" and charity.email_confirmed_at and charity.website_proven_at \
+            and user.email and _domain_matches(user.email, charity.website_url):
+        charity.verification_status = "verified"
+        charity.verified_at = datetime.now(UTC)
+        return True
+    return False
+
+
+def _email_user(session: Session, email: str) -> User | None:
+    return session.scalar(select(User).where(User.email == email))
+
+
+def _token(user: User) -> TokenOut:
+    return TokenOut(access_token=auth.create_access_token(user.id), user_id=user.id)
+
+
+def _issue_auth_token(session: Session, user: User, kind: str, hours: int) -> str:
+    raw, token_hash = auth.create_one_time_token()
+    session.add(AuthToken(user_id=user.id, kind=kind, token_hash=token_hash,
+                          expires_at=datetime.now(UTC).replace(microsecond=0) + timedelta(hours=hours)))
+    return raw
+
+
+def _send_auth_email(recipient: str, subject: str, body: str, debug_token: str | None) -> None:
+    if not settings.smtp_host:
+        if settings.dev_login:
+            # Local testing without SMTP: the code is readable in `docker compose logs backend`.
+            logging.getLogger("uvicorn.error").warning("DEV EMAIL to %s | %s | code: %s", recipient, subject, debug_token)
+            return
+        raise HTTPException(status_code=503, detail="Email delivery is not configured")
+    message = EmailMessage()
+    message["From"] = settings.email_from
+    message["To"] = recipient
+    message["Subject"] = subject
+    message.set_content(body)
+    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as smtp:
+        smtp.starttls()
+        if settings.smtp_username and settings.smtp_password:
+            smtp.login(settings.smtp_username, settings.smtp_password)
+        smtp.send_message(message)
+
+
+def _consume_token(session: Session, raw: str, kind: str) -> tuple[AuthToken, User]:
+    token = session.scalar(select(AuthToken).where(
+        AuthToken.token_hash == auth.hash_one_time_token(raw), AuthToken.kind == kind,
+        AuthToken.used_at.is_(None), AuthToken.expires_at > datetime.now(UTC),
+    ))
+    if token is None:
+        raise HTTPException(status_code=400, detail="This token is invalid or expired")
+    user = session.get(User, token.user_id)
+    if user is None:
+        raise HTTPException(status_code=400, detail="This token is invalid")
+    token.used_at = datetime.now(UTC)
+    return token, user
 
 
 @router.post("/auth/apple", response_model=TokenOut)
@@ -16,6 +113,8 @@ def login_with_apple(body: AppleLoginIn, session: Session = Depends(get_session)
     claims = auth.verify_apple_token(body.identity_token)
     user = session.scalar(select(User).where(User.apple_sub == claims.sub))
     if user is None:
+        # Apple accounts stay separate from email accounts; do not use Apple's optional email
+        # claim as a linking key.
         user = User(apple_sub=claims.sub, name=body.name)
         session.add(user)
         session.commit()
@@ -25,6 +124,109 @@ def login_with_apple(body: AppleLoginIn, session: Session = Depends(get_session)
         user.name = body.name
         session.commit()
     return TokenOut(access_token=auth.create_access_token(user.id), user_id=user.id)
+
+
+@router.post("/auth/email/register", response_model=TokenOut)
+def register_email(body: EmailRegisterIn, session: Session = Depends(get_session)) -> TokenOut:
+    email = _email(body.email)
+    if _email_user(session, email):
+        raise HTTPException(status_code=409, detail="An account with this email already exists")
+    user = User(email=email, password_hash=auth.hash_password(body.password), name=body.name.strip(),
+                email_verified=settings.dev_login)
+    session.add(user)
+    session.flush()
+    if not user.email_verified:
+        raw = _issue_auth_token(session, user, "email_verification", 24)
+        _send_auth_email(email, "Verify your Common Ground email",
+                         f"Use this verification token in Common Ground:\n\n{raw}\n", raw)
+    session.commit()
+    session.refresh(user)
+    return _token(user)
+
+
+@router.post("/auth/email/login", response_model=TokenOut, dependencies=[Depends(trust.rate_limit(20))])
+def login_email(body: EmailLoginIn, session: Session = Depends(get_session)) -> TokenOut:
+    user = _email_user(session, _email(body.email))
+    if user is None or not user.password_hash or not auth.verify_password(body.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Incorrect email or password")
+    if not user.email_verified:
+        raise HTTPException(status_code=403, detail="Verify your email before logging in")
+    return _token(user)
+
+
+@router.post("/auth/charity/register", response_model=TokenOut, dependencies=[Depends(trust.rate_limit(10))])
+def register_charity(body: CharityRegisterIn, session: Session = Depends(get_session)) -> TokenOut:
+    email = _email(body.email)
+    if _email_user(session, email):
+        raise HTTPException(status_code=409, detail="An account with this email already exists")
+    website_url, donation_url = _url(body.website_url, "Website URL"), _url(body.donation_url, "Donation URL")
+    host, key = trust.host_of(website_url), trust.name_key(body.legal_name)
+    if not trust.donation_host_ok(trust.host_of(donation_url), host):
+        raise HTTPException(status_code=422, detail="The donation page must be on your website's domain or a known donation platform (PayPal, Betterplace, GoFundMe)")
+    for other_host, other_key in session.execute(select(Charity.website_host, Charity.name_key)
+                                                  .where(Charity.verification_status != "rejected")):
+        if (other_host, other_key) and (other_host == host or other_key == key):
+            raise HTTPException(status_code=409, detail="A charity with this name or website is already registered")
+        if trust.looks_like(other_host, other_key, host, key):
+            raise HTTPException(status_code=409, detail="This name or website is too similar to an existing charity")
+    demo_verified = settings.dev_login and (body.demo_verify or (settings.charity_demo_code and body.demo_code == settings.charity_demo_code))
+    user = User(email=email, password_hash=auth.hash_password(body.password), name=body.name.strip(), account_type="charity",
+                email_verified=settings.dev_login)
+    session.add(user)
+    session.flush()
+    session.add(Charity(
+        user_id=user.id,
+        legal_name=body.legal_name.strip(),
+        website_url=website_url, donation_url=donation_url, city=body.city.strip(),
+        website_host=host, name_key=key, proof_token=secrets.token_hex(16),
+        verification_status="verified" if demo_verified else "pending",
+        verified_at=datetime.now(UTC) if demo_verified else None,
+    ))
+    if not user.email_verified or settings.dev_login:
+        raw = _issue_auth_token(session, user, "email_verification", 24)
+        _send_auth_email(email, "Verify your Common Ground charity account",
+                         f"Use this verification token in Common Ground:\n\n{raw}\n", raw)
+    session.commit()
+    session.refresh(user)
+    return _token(user)
+
+
+@router.post("/auth/email/verify", response_model=AuthActionOut, dependencies=[Depends(trust.rate_limit(10))])
+def verify_email(body: TokenIn, session: Session = Depends(get_session)) -> AuthActionOut:
+    _, user = _consume_token(session, body.token, "email_verification")
+    user.email_verified = True
+    message = "Email verified. You can now log in."
+    charity = session.scalar(select(Charity).where(Charity.user_id == user.id)) if user.account_type == "charity" else None
+    if charity:
+        charity.email_confirmed_at = datetime.now(UTC)
+        if _maybe_verify(charity, user):
+            message = "Email verified, and your charity is verified."
+        elif charity.verification_status == "pending":
+            message = "Email verified. To get the verified badge, prove your website is yours (see your profile)."
+    session.commit()
+    return AuthActionOut(message=message)
+
+
+@router.post("/auth/password-reset/request", response_model=AuthActionOut)
+def request_password_reset(body: PasswordResetRequestIn, session: Session = Depends(get_session)) -> AuthActionOut:
+    user = _email_user(session, _email(body.email))
+    debug_token = None
+    if user and user.password_hash:
+        raw = _issue_auth_token(session, user, "password_reset", 1)
+        debug_token = raw if settings.dev_login else None
+        _send_auth_email(body.email, "Reset your Common Ground password",
+                         f"Use this password reset token in Common Ground:\n\n{raw}\n", raw)
+        session.commit()
+    return AuthActionOut(message="If an account exists, reset instructions have been sent.", debug_token=debug_token)
+
+
+@router.post("/auth/password-reset/confirm", response_model=AuthActionOut)
+def confirm_password_reset(body: PasswordResetConfirmIn, session: Session = Depends(get_session)) -> AuthActionOut:
+    _, user = _consume_token(session, body.token, "password_reset")
+    user.password_hash = auth.hash_password(body.new_password)
+    user.email_verified = True
+    session.commit()
+    return AuthActionOut(message="Password changed. You can now log in.")
 
 
 @router.post("/auth/dev", response_model=TokenOut)
@@ -45,3 +247,97 @@ def dev_login(body: DevLoginIn, session: Session = Depends(get_session)) -> Toke
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(auth.current_user)) -> User:
     return user
+
+
+@router.get("/me/charity", response_model=CharityOut)
+def my_charity(user: User = Depends(auth.current_user), session: Session = Depends(get_session)) -> Charity:
+    charity = session.scalar(select(Charity).where(Charity.user_id == user.id))
+    if charity is None:
+        raise HTTPException(status_code=404, detail="This account is not a charity")
+    return charity
+
+
+@router.post("/me/charity/check-website", response_model=CharityOut, dependencies=[Depends(trust.rate_limit(6))])
+def check_website(user: User = Depends(auth.current_user), session: Session = Depends(get_session)) -> Charity:
+    charity = session.scalar(select(Charity).where(Charity.user_id == user.id))
+    if charity is None:
+        raise HTTPException(status_code=404, detail="This account is not a charity")
+    if charity.proof_token not in trust.fetch_proof(charity.website_host):
+        raise HTTPException(status_code=422, detail=f"We could not find your code at https://{charity.website_host}{trust.PROOF_PATH}")
+    charity.website_proven_at = datetime.now(UTC)
+    _maybe_verify(charity, user)
+    session.commit()
+    session.refresh(charity)
+    return charity
+
+
+@router.post("/charities/{charity_id}/report", response_model=AuthActionOut, dependencies=[Depends(trust.rate_limit(10))])
+def report_charity(charity_id: uuid.UUID, body: ReportIn, user: User = Depends(auth.current_user),
+                   session: Session = Depends(get_session)) -> AuthActionOut:
+    charity = session.get(Charity, charity_id)
+    if charity is None:
+        raise HTTPException(status_code=404, detail="Charity not found")
+    if charity.user_id == user.id:
+        raise HTTPException(status_code=422, detail="You cannot report your own charity")
+    if session.scalar(select(CharityReport.id).where(CharityReport.charity_id == charity.id, CharityReport.reporter_id == user.id)):
+        return AuthActionOut(message="You already reported this charity.")
+    session.add(CharityReport(charity_id=charity.id, reporter_id=user.id, reason=body.reason.strip()))
+    session.flush()
+    count = session.scalar(select(func.count()).select_from(CharityReport).where(CharityReport.charity_id == charity.id))
+    if count >= REPORTS_TO_SUSPEND and charity.verification_status in {"pending", "verified"}:
+        charity.verification_status = "suspended"
+    session.commit()
+    return AuthActionOut(message="Thanks. Enough reports hide the badge until it is re-checked.")
+
+
+@router.post("/charities/{charity_id}/verify", response_model=CharityOut)
+def verify_charity(
+    charity_id: uuid.UUID,
+    x_admin_token: str | None = Header(default=None),
+    session: Session = Depends(get_session),
+) -> Charity:
+    if not settings.charity_admin_token or not hmac.compare_digest(x_admin_token or "", settings.charity_admin_token):
+        raise HTTPException(status_code=404, detail="Not Found")
+    charity = session.get(Charity, charity_id)
+    if charity is None:
+        raise HTTPException(status_code=404, detail="Charity not found")
+    charity.verification_status = "verified"
+    charity.verified_at = datetime.now(UTC)
+    session.commit()
+    session.refresh(charity)
+    return charity
+
+
+@router.get("/admin/charities/pending", response_model=list[CharityReviewOut])
+def pending_charities(
+    x_admin_token: str | None = Header(default=None),
+    session: Session = Depends(get_session),
+) -> list[CharityReviewOut]:
+    if not settings.charity_admin_token or not hmac.compare_digest(x_admin_token or "", settings.charity_admin_token):
+        raise HTTPException(status_code=404, detail="Not Found")
+    rows = session.execute(
+        select(Charity, User.email, User.name)
+        .join(User, User.id == Charity.user_id)
+        .where(Charity.verification_status == "pending")
+        .order_by(Charity.created_at)
+    )
+    return [CharityReviewOut.model_validate({**charity.__dict__, "email": email, "contact_name": name})
+            for charity, email, name in rows]
+
+
+@router.post("/charities/{charity_id}/reject", response_model=CharityOut)
+def reject_charity(
+    charity_id: uuid.UUID,
+    x_admin_token: str | None = Header(default=None),
+    session: Session = Depends(get_session),
+) -> Charity:
+    if not settings.charity_admin_token or not hmac.compare_digest(x_admin_token or "", settings.charity_admin_token):
+        raise HTTPException(status_code=404, detail="Not Found")
+    charity = session.get(Charity, charity_id)
+    if charity is None:
+        raise HTTPException(status_code=404, detail="Charity not found")
+    charity.verification_status = "rejected"
+    charity.verified_at = None
+    session.commit()
+    session.refresh(charity)
+    return charity

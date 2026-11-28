@@ -51,6 +51,28 @@ private struct DevSignInRequest: Encodable {
     let name: String
 }
 
+private struct EmailAuthRequest: Encodable {
+    let email: String
+    let password: String
+}
+
+private struct EmailRegisterRequest: Encodable {
+    let email: String
+    let password: String
+    let name: String
+}
+
+private struct CharityRegisterRequest: Encodable {
+    let email: String
+    let password: String
+    let name: String
+    let legalName: String
+    let websiteURL: String
+    let donationURL: String
+    let city: String
+    let demoVerify: Bool
+}
+
 private struct AuthResponse: Decodable {
     let accessToken: String
     let userId: String
@@ -84,6 +106,36 @@ final class AuthStore {
         let response: AuthResponse = try await unauthenticated.request(
             "/auth/apple", method: "POST",
             body: AppleSignInRequest(identityToken: identityToken, name: name))
+        storage.save(response.accessToken)
+        accessToken = response.accessToken
+    }
+
+    func signIn(email: String, password: String) async throws {
+        let unauthenticated = APIClient(baseURL: baseURL, tokenProvider: { nil }, session: session)
+        let response: AuthResponse = try await unauthenticated.request(
+            "/auth/email/login", method: "POST",
+            body: EmailAuthRequest(email: email, password: password))
+        storage.save(response.accessToken)
+        accessToken = response.accessToken
+    }
+
+    func register(name: String, email: String, password: String) async throws {
+        let unauthenticated = APIClient(baseURL: baseURL, tokenProvider: { nil }, session: session)
+        let response: AuthResponse = try await unauthenticated.request(
+            "/auth/email/register", method: "POST",
+            body: EmailRegisterRequest(email: email, password: password, name: name))
+        storage.save(response.accessToken)
+        accessToken = response.accessToken
+    }
+
+    func registerCharity(name: String, email: String, password: String, legalName: String,
+                         websiteURL: String, donationURL: String, city: String, demoVerify: Bool) async throws {
+        let unauthenticated = APIClient(baseURL: baseURL, tokenProvider: { nil }, session: session)
+        let response: AuthResponse = try await unauthenticated.request(
+            "/auth/charity/register", method: "POST",
+            body: CharityRegisterRequest(email: email, password: password, name: name,
+                                         legalName: legalName, websiteURL: websiteURL,
+                                         donationURL: donationURL, city: city, demoVerify: demoVerify))
         storage.save(response.accessToken)
         accessToken = response.accessToken
     }
