@@ -36,7 +36,7 @@ def test_list_my_posts_filters_by_kind_and_only_my_communities(client, db, ada, 
     make_post(client, community["id"], ada[1], kind="event")
     make_post(client, community["id"], ada[1], kind="need")
     carol, carol_h = make_user(db, "Carol")
-    other = make_community(client, carol_h, name="Elsewhere")
+    other = make_community(client, carol_h, name="Elsewhere", kind="interest")
     make_post(client, other["id"], carol_h, kind="need")
 
     needs = client.get("/events?kind=need", headers=bob[1]).json()

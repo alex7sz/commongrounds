@@ -37,6 +37,7 @@ struct APICommunity: Decodable {
     let lat: Double
     let lon: Double
     let radiusM: Int
+    let boundary: GeoJSONShape?
     let memberCount: Int
     let isMember: Bool
     let role: String?
@@ -104,6 +105,62 @@ struct CommunityCreateBody: Encodable {
     let lat: Double
     let lon: Double
     let radiusM: Int
+    var boundary: GeoJSONShape? = nil
+}
+
+/// Partial community update. Without `location` only name and description are sent (seeded communities
+/// refuse location changes); with it the outline is always sent too, as `null` when there is none.
+struct CommunityPatchBody: Encodable {
+    var name: String
+    var description: String?
+    var location: (lat: Double, lon: Double, radiusM: Int, boundary: GeoJSONShape?)?
+
+    private enum Keys: String, CodingKey { case name, description, lat, lon, radiusM, boundary }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(name, forKey: .name)
+        try c.encode(description, forKey: .description)
+        if let location {
+            try c.encode(location.lat, forKey: .lat)
+            try c.encode(location.lon, forKey: .lon)
+            try c.encode(location.radiusM, forKey: .radiusM)
+            try c.encode(location.boundary, forKey: .boundary)
+        }
+    }
+}
+
+struct APIMember: Decodable {
+    let userId: String
+    let name: String
+    let role: String      // member | admin
+}
+
+struct MemberRoleBody: Encodable { let role: String }
+
+/// GeoJSON outline of a community: the exterior ring of each polygon, as `[lon, lat]` pairs.
+/// Decodes Polygon and MultiPolygon; always encodes as a MultiPolygon.
+struct GeoJSONShape: Codable {
+    var rings: [[[Double]]]
+
+    init(rings: [[[Double]]]) { self.rings = rings }
+
+    private enum Keys: String, CodingKey { case type, coordinates }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        switch try c.decode(String.self, forKey: .type) {
+        case "Polygon":
+            rings = try c.decode([[[Double]]].self, forKey: .coordinates).prefix(1).map { $0 }
+        case "MultiPolygon":
+            rings = try c.decode([[[[Double]]]].self, forKey: .coordinates).compactMap { $0.first }
+        default:
+            rings = []
+        }
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode("MultiPolygon", forKey: .type)
+        try c.encode(rings.map { [$0] }, forKey: .coordinates)
+    }
 }
 
 struct PostCreateBody: Encodable {

@@ -56,6 +56,21 @@ def main() -> None:
     assert community["id"] in {c["id"] for c in call("GET", "/me/communities", bob)}
     step("create community, find it nearby, join, list my communities")
 
+    square = {"type": "Polygon", "coordinates": [[[11.6, 48.2], [11.7, 48.2], [11.7, 48.3], [11.6, 48.3], [11.6, 48.2]]]}
+    city = call("POST", "/communities", ada, expect=201, json={
+        "name": f"Smoke District {run}", "kind": "neighborhood", "lat": 48.25, "lon": 11.65,
+        "radius_m": 4000, "boundary": square,
+    })
+    assert city["boundary"] == square
+    call("POST", f"/communities/{city['id']}/join", bob, expect=204)
+    call("PATCH", f"/communities/{city['id']}", bob, expect=403, json={"name": "Nope"})
+    call("PATCH", f"/communities/{city['id']}/members/{bob_id}", ada, json={"role": "admin"})
+    assert call("PATCH", f"/communities/{city['id']}", bob, json={"name": "Renamed"})["name"] == "Renamed"
+    assert [m["role"] for m in call("GET", f"/communities/{city['id']}/members", bob)] == ["admin", "admin"]
+    call("DELETE", f"/communities/{city['id']}/members/{bob_id}", ada, expect=204)
+    call("DELETE", f"/communities/{city['id']}", ada, expect=204)
+    step("community with outline: edit, promote, members list, remove, delete")
+
     event = call("POST", f"/communities/{community['id']}/events", ada, expect=201, json={
         "kind": "event", "name": "Smoke clean-up", "type": "cleanup", "place": "Main entrance",
         "starts_at": "2030-05-01T10:00:00Z", "lat": 48.197, "lon": 11.611,

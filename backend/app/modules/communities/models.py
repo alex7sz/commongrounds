@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, Integer, Text, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -21,6 +21,8 @@ class Community(Base):
     kind: Mapped[str] = mapped_column(Text, nullable=False, server_default="neighborhood")
     # Links seeded communities to the outlines hard-coded in the iOS app (until OpenStreetMap).
     slug: Mapped[str | None] = mapped_column(Text, unique=True)
+    # Simplified GeoJSON outline for city/neighborhood communities; None = no outline.
+    boundary: Mapped[dict | None] = mapped_column(JSONB)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
