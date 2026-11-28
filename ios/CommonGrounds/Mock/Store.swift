@@ -5,12 +5,14 @@ import CoreLocation
 @MainActor
 @Observable
 final class Store {
-    /// TODO(backend): temporary. The email form only pretends to sign in until the backend supports it.
+    /// Keeps the email preview available for browsing without an account.
     var emailPreviewSession = false
     /// First-run flow after sign-up (interests, location, communities). While true the app shows `OnboardingView`.
     var onboardingPending = false
     /// Profile page, shown over the whole app (not a sheet, and independent of which tab's navigation stack is active).
     var showProfile = false
+    /// Tab of the exchange screen to open next (0 all, 1 I'm helping, 2 I'm seeking); set by the profile links.
+    var exchangeScope: Int?
     var showEditProfile = false
     /// Profile picture, kept on the device (Documents/profile.jpg). Not synced to the backend yet.
     var profileImage: UIImage?
@@ -19,6 +21,7 @@ final class Store {
     var bio = "Always up for a clean-up, and a coffee afterwards."
     /// Search origin for nearby communities and events. Set during onboarding, defaults to central Munich.
     var origin = AppConfig.defaultLocation
+    var charityProfile: APICharity?
     var tab: AppTab = .feed
     var toast: String?
     var chatPath: [String] = []

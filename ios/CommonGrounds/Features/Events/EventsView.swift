@@ -19,7 +19,9 @@ struct EventFilter: Equatable {
     var when: EventWhen = .any
     /// A single day picked in the calendar. Replaces the quick ranges above while it is set.
     var day: Date? = nil
-    var count: Int { (when == .any ? 0 : 1) + (day == nil ? 0 : 1) }
+    /// Only events organized by a verified charity.
+    var charityOnly = false
+    var count: Int { (when == .any ? 0 : 1) + (day == nil ? 0 : 1) + (charityOnly ? 1 : 0) }
 }
 
 struct EventsView: View {
@@ -51,6 +53,7 @@ struct EventsView: View {
         // search, filters and sorting only apply to the "All" list
         if scope == 0, !query.isEmpty { list = list.filter { $0.title.localizedCaseInsensitiveContains(query) || $0.place.localizedCaseInsensitiveContains(query) } }
         if scope == 0, let day = filter.day { list = list.filter { cal.isDate($0.date, inSameDayAs: day) } }
+        if scope == 0, filter.charityOnly { list = list.filter(\.organizerIsCharity) }
         switch scope == 0 ? filter.when : .any {
         case .any: break
         case .today: list = list.filter { cal.isDateInToday($0.date) }
@@ -119,6 +122,7 @@ struct EventsView: View {
         } pills: {
             if sort != .soonest { Pill(text: sort.rawValue, symbol: sort.symbol) }
             if filter.when != .any { Pill(text: filter.when.rawValue, symbol: "clock") }
+            if filter.charityOnly { Pill(text: "Charity", symbol: "heart.fill") }
             if let day = filter.day { Pill(text: day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)), symbol: "calendar") }
         }
     }
@@ -147,6 +151,11 @@ struct EventsView: View {
                                symbol: "calendar", selected: filter.day != nil || showCalendar) {
                         withAnimation(.snappy) { showCalendar.toggle() }
                     }
+                }
+            }
+            FieldLabel(title: "Organizer") {
+                FlowLayout(spacing: 8) {
+                    FilterChip(title: "Charity events only", symbol: "heart.fill", selected: filter.charityOnly) { filter.charityOnly.toggle() }
                 }
             }
             if showCalendar {

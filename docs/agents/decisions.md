@@ -18,6 +18,21 @@ Agent:
 - Local development stores files in the compose `media` volume, served at `/media` (`PHOTO_STORAGE=local`).
 - Seeded demo events without uploads still show the bundled photos of their type; real posts show only uploads.
 
+## 2026-11-28: email and charity accounts
+Team: email/password accounts are independent from Apple accounts; users do not link the two login methods.
+Charities use the same app and login sheet, with a separate charity signup option. Charity profiles require an
+official website and external donation URL, start as `pending`, and receive the verified badge only after review.
+For local testing only, the `CHARITY_DEMO_CODE` works when `DEV_LOGIN=1`; it must never be configured in cloud.
+
+Charities need no admin. The badge (shown as "Verified website", never as an endorsement) is granted automatically only when ALL hold: the contact email is confirmed and is on the charity's website domain (free-mail never counts), and the website serves the charity's `proof_token` at `/.well-known/common-ground.txt` (`POST /me/charity/check-website`; HTTPS, public IPs only, no redirects). Registration rejects donation links off the website's domain unless on a known platform (PayPal, Betterplace, GoFundMe...), duplicate or look-alike names/hosts (V10 unique indexes + `charity_trust.looks_like`). Three distinct user reports (`POST /charities/{id}/report`) set the status to `suspended`, which hides the badge. Sensitive endpoints are rate limited per IP (in memory, single process). The `X-Admin-Token` endpoints stay as an optional manual override. Not built: registry lookup, domain-age check, a report button in the UI (charities are not shown to other users yet), a waiting period for new charities (they cannot post yet).
+The first directory scope is Munich, with a data model that can expand across Germany. External website scraping or
+arbitrary API imports are deferred in favor of curated profiles and external links.
+
+Agent: passwords use the standard-library scrypt KDF with a per-password random salt and encoded parameters.
+Verification and password-reset tokens are stored only as SHA-256 hashes, expire, and are single-use. Email delivery
+uses generic SMTP configuration (`SMTP_*`, `EMAIL_FROM`); local `DEV_LOGIN=1` may expose reset tokens for testing,
+but production responses never expose them.
+
 ## 2026-11-28: demo data in the cloud
 Team: the cloud database was loaded with `db/seed/dev.sql` so the hackathon demo is not empty. Real users
 join the seeded communities like any other. Remove the seed rows (ids starting `5eed0000-`) before a real launch.

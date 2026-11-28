@@ -73,4 +73,5 @@ The views were built against mock types; `Store` keeps those types and fills the
 - No device location yet; no map pin when creating things.
 - Needs/offers: participants are accepted immediately (the `pending` status exists but is unused).
 - No push notifications, no WebSockets (polling), no moderation, no account deletion endpoint.
-- Email login is a UI-only preview on mock data.
+- Email accounts, email verification, password reset, and charity review endpoints are live; a dedicated admin UI and
+  production SMTP provider configuration remain deployment tasks.

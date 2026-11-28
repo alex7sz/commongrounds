@@ -20,6 +20,13 @@ class Settings:
     media_dir: str
     # Start of every photo URL the API returns: the bucket's public URL, or this backend's /media for local.
     photo_base_url: str
+    charity_demo_code: str | None
+    charity_admin_token: str | None
+    smtp_host: str | None
+    smtp_port: int
+    smtp_username: str | None
+    smtp_password: str | None
+    email_from: str
 
 
 def _load() -> Settings:
@@ -41,6 +48,13 @@ def _load() -> Settings:
                 if os.environ.get("PHOTO_STORAGE") == "gcs" and os.environ.get("PHOTO_BUCKET")
                 else "http://localhost:8000/media")
         ).rstrip("/"),
+        charity_demo_code=os.environ.get("CHARITY_DEMO_CODE"),
+        charity_admin_token=os.environ.get("CHARITY_ADMIN_TOKEN"),
+        smtp_host=os.environ.get("SMTP_HOST"),
+        smtp_port=int(os.environ.get("SMTP_PORT", "587")),
+        smtp_username=os.environ.get("SMTP_USERNAME"),
+        smtp_password=os.environ.get("SMTP_PASSWORD"),
+        email_from=os.environ.get("EMAIL_FROM", "Common Ground <noreply@example.com>"),
     )
 
 

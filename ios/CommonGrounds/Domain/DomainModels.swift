@@ -116,6 +116,7 @@ struct Event: Identifiable, Hashable {
     var attendeeIDs: [String]
     var status: EventStatus = .upcoming
     var posted: Bool = false
+    var organizerIsCharity = false
     var postedAt: Date? = nil
     var photos: [PhotoTile] = []
     var impact: String = ""
@@ -291,7 +292,7 @@ struct Chat: Identifiable, Hashable {
     var askerID: String? = nil    // the person who asked for the offer in that chat
 }
 
-enum AppTab: Hashable { case feed, events, wanted, offers, messages }
+enum AppTab: Hashable { case feed, events, exchange, messages }
 
 // MARK: - Helpers
 

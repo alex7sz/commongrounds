@@ -1,82 +1,5 @@
 import SwiftUI
 
-struct WantedView: View {
-    @Environment(Store.self) private var store
-    @State private var categories: Set<WantedCategory> = []
-    @State private var scope = 0   // 0 all, 1 I'm helping, 2 I'm seeking
-    @State private var query = ""
-    @State private var showCreate = false
-    @State private var scrolling = false
-    @State private var showFilter = false
-    #if DEBUG
-    @State private var debugWanted: String?
-    #endif
-
-    private var requests: [WantedRequest] {
-        store.wanted.filter { store.active.contains($0.communityID) }
-            .filter {
-                switch scope {
-                case 1: return $0.helperIDs.contains(store.meID) || $0.pendingHelperIDs.contains(store.meID)
-                case 2: return $0.requesterID == store.meID
-                default: return true
-                }
-            }
-            // search and category filter only apply to the "All" list
-            // "All" shows only open requests from others; yours are under "I'm seeking"
-            .filter { scope != 0 || (!$0.isFulfilled && $0.requesterID != store.meID) }
-            .filter { scope != 0 || categories.isEmpty || categories.contains($0.category) }
-            .filter { scope != 0 || query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) || ($0.organization ?? "").localizedCaseInsensitiveContains(query) }
-    }
-
-    private var filtersActive: Bool { !categories.isEmpty }
-
-    var body: some View {
-        NavigationStack {
-            ScreenFrame {
-                ZStack(alignment: .bottomTrailing) {
-                    VStack(spacing: 0) {
-                        ScopeHeader(titles: ["All", "I'm helping", "I'm seeking"], selection: $scope,
-                                    searchPlaceholder: "Search what's needed", query: $query,
-                                    filtersActive: filtersActive, onClear: { categories = [] }) {
-                            Button { showFilter = true } label: { FilterIcon(active: filtersActive) }.buttonStyle(.plain)
-                                .popover(isPresented: $showFilter) { FilterPopover(mineOnly: .constant(false), categories: $categories) }
-                        } pills: {
-                            ForEach(WantedCategory.allCases.filter { categories.contains($0) }) { Pill(text: $0.rawValue, symbol: $0.symbol, tint: $0.tint) }
-                        }
-                        ScrollView {
-                            LazyVStack(spacing: 14) {
-                                if requests.isEmpty {
-                                    switch scope {
-                                    case 1: EmptyState(symbol: "hand.raised", title: "Not helping yet", message: "Tap \"I can help\" on a request to get started.")
-                                    case 2: EmptyState(symbol: "hand.raised", title: "Nothing sought yet", message: "Tap + to ask for something your charity or neighbors need.")
-                                    default: EmptyState(symbol: "hand.raised", title: "Nothing wanted here", message: "Is your charity or neighbor searching for something? Post it.")
-                                    }
-                                }
-                                ForEach(requests) { r in
-                                    NavigationLink(value: r.id) { WantedCard(wantedID: r.id) }.buttonStyle(.plain)
-                                }
-                            }
-                            .padding(.top, 2).padding(.bottom, 80)
-                            .trackScrollOffset()
-                            .animation(nil, value: scope)
-                        }
-                    }
-                    FAB(label: "New request", hidden: scrolling) { showCreate = true }
-                }
-                .onScrollActivity($scrolling)
-            }
-            .navigationDestination(for: String.self) { WantedDetailView(wantedID: $0) }
-            .navigationDestination(for: OfferRef.self) { OfferDetailView(itemID: $0.id) }
-            #if DEBUG
-            // `-openWanted <id>` pushes that request (simulator checks)
-            .navigationDestination(item: $debugWanted) { WantedDetailView(wantedID: $0) }
-            .task { if let id = UserDefaults.standard.string(forKey: "openWanted") { debugWanted = id } }
-            #endif
-            .navigationDestination(isPresented: $showCreate) { CreateWantedView() }
-        }
-    }
-}
-
 struct WantedCard: View {
     @Environment(Store.self) private var store
     let wantedID: String
@@ -86,38 +9,47 @@ struct WantedCard: View {
             let helped = s.helperIDs.contains(store.meID)
             let pending = s.pendingHelperIDs.contains(store.meID)
             let mine = s.requesterID == store.meID
+            // The top opens the detail page; the bottom row (with the button) is NOT inside the link,
+            // so a tap on "I can help" can never open the page underneath.
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
-                    // the charity's logo, or the profile picture of the neighbor who asks
-                    if let org = s.organization {
-                        OrgLogo(name: org, size: 44)
-                    } else {
-                        AvatarView(user: store.user(s.requesterID), size: 44)
+                NavigationLink(value: WantedRef(id: s.id)) {
+                    VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 12) {
+                        // the charity's logo, or the profile picture of the neighbor who asks
+                        if let org = s.organization {
+                            OrgLogo(name: org, size: 44)
+                        } else {
+                            AvatarView(user: store.user(s.requesterID), size: 44)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(s.organization ?? (mine ? "You" : store.user(s.requesterID).name))
+                                .font(.app(14, .semibold)).foregroundStyle(Palette.ink)
+                            Text(s.category.rawValue).font(.app(12, .semibold)).foregroundStyle(s.category.tint)
+                        }
+                        Spacer()
+                        if s.isFulfilled { Pill(text: "Fulfilled", symbol: "checkmark.seal.fill", tint: Palette.primary) }
+                        else { Pill(text: "Wanted", symbol: "hand.raised.fill", tint: Palette.muted) }
                     }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(s.organization ?? (mine ? "You" : store.user(s.requesterID).name))
-                            .font(.app(14, .semibold)).foregroundStyle(Palette.ink)
-                        Text(s.category.rawValue).font(.app(12, .semibold)).foregroundStyle(s.category.tint)
-                    }
-                    Spacer()
-                    if s.isFulfilled { Pill(text: "Fulfilled", symbol: "checkmark.seal.fill", tint: Palette.primary) }
-                }
-                Text(s.title).font(.cardTitle).foregroundStyle(Palette.ink)
+                    Text(s.title).font(.cardTitle).foregroundStyle(Palette.ink)
 
-                // one line of facts, like on the event cards
-                HStack(spacing: 4) {
-                    Image(systemName: "clock")
-                    Text(s.when).lineLimit(1)
-                    if !s.place.isEmpty {
-                        Text("·")
-                        Image(systemName: "mappin.and.ellipse")
-                        Text(s.place).lineLimit(1)
+                    // one line of facts, like on the event cards
+                    HStack(spacing: 4) {
+                        Image(systemName: "clock")
+                        Text(s.when).lineLimit(1)
+                        if !s.place.isEmpty {
+                            Text("·")
+                            Image(systemName: "mappin.and.ellipse")
+                            Text(s.place).lineLimit(1)
+                        }
                     }
-                }
-                .font(.app(13)).foregroundStyle(Palette.muted)
+                    .font(.app(13)).foregroundStyle(Palette.muted)
 
-                CheckpointBar(emojis: s.checkpointEmojis, tint: s.category.tint, helpers: s.helperIDs.count, needed: s.needed)
-                    .padding(.top, 2)
+                    CheckpointBar(emojis: s.checkpointEmojis, tint: s.category.tint, helpers: s.helperIDs.count, needed: s.needed)
+                        .padding(.top, 2)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
 
                 // bottom row like the event cards: who is in, and the action
                 HStack {

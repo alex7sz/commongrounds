@@ -42,11 +42,14 @@ services:
       PHOTO_STORAGE: local
       MEDIA_DIR: /app/media
       PHOTO_BASE_URL: ${PHOTO_BASE_URL:-}
+      # Local-only shortcut for registering the seeded/demo charity account. Never set in the cloud.
+      CHARITY_DEMO_CODE: ${CHARITY_DEMO_CODE:-local-demo-only}
+      CHARITY_ADMIN_TOKEN: ${CHARITY_ADMIN_TOKEN:-}
     depends_on:
       flyway:
         condition: service_completed_successfully
     ports:
-      - "8000:8000"
+      - "${API_PORT:-8000}:8000"
     volumes:
       - media:/app/media
 

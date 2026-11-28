@@ -18,6 +18,7 @@ from app.modules.notifications import models as _notification_models  # noqa: F4
 from app.modules.notifications.router import router as notifications_router
 from app.modules.photos.router import router as photos_router
 from app.modules.users.router import router as users_router
+from app.modules.users import models as _user_models  # noqa: F401 (registers tables)
 
 app = FastAPI(title="Community API")
 app.include_router(communities_router)

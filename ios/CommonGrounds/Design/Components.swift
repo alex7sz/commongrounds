@@ -753,3 +753,18 @@ struct TextDetailScaffold<Badges: View, Trailing: View, Content: View>: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 }
+
+/// Inline error message: soft terracotta card with an icon, instead of bare red text.
+struct ErrorBanner: View {
+    let text: String
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.circle.fill")
+            Text(text).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .font(.app(14, .medium)).foregroundStyle(Palette.terracotta)
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.terracotta.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+    }
+}

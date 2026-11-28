@@ -79,6 +79,8 @@ class EventOut(BaseModel):
     capacity: int | None
     created_at: datetime
     organizer_id: uuid.UUID | None
+    # True when the organizer is a verified charity (powers the "charity only" filter).
+    organizer_is_charity: bool = False
     participants: list[Participant]
     participant_count: int
     chat_id: uuid.UUID | None
