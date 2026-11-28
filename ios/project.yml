@@ -1,0 +1,52 @@
+name: CommunityApp
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    # TODO(user): set your Apple developer team ID here (or in Xcode > Signing & Capabilities).
+    # Intentionally left empty.
+    DEVELOPMENT_TEAM: ""
+    SWIFT_VERSION: "5.0"
+targets:
+  CommunityApp:
+    type: application
+    platform: iOS
+    sources: [CommunityApp]
+    settings:
+      base:
+        # TODO(user): replace with your own bundle identifier.
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.communityapp
+    info:
+      path: CommunityApp/Info.plist
+      properties:
+        CFBundleDisplayName: Community
+        UILaunchScreen: {}
+        # Cleartext HTTP is allowed for localhost only (local backend development).
+        NSAppTransportSecurity:
+          NSExceptionDomains:
+            localhost:
+              NSExceptionAllowsInsecureHTTPLoads: true
+              NSIncludesSubdomains: false
+    entitlements:
+      path: CommunityApp/CommunityApp.entitlements
+      properties:
+        # Sign in with Apple. The user must also enable the capability in Xcode with their team.
+        com.apple.developer.applesignin: [Default]
+  CommunityAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [CommunityAppTests]
+    dependencies:
+      - target: CommunityApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.communityapp.tests
+schemes:
+  CommunityApp:
+    build:
+      targets:
+        CommunityApp: all
+    test:
+      targets: [CommunityAppTests]
