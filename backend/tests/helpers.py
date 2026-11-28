@@ -13,7 +13,9 @@ def make_user(db, name="Ada"):
 
 
 def make_community(client, headers, **body):
-    body = {"name": "Freimann", "lat": 48.196, "lon": 11.61, "radius_m": 1800, **body}
+    # A unique interest group, so it never counts as a duplicate of seeded or earlier test communities.
+    body = {"name": f"Test group {uuid.uuid4().hex[:8]}", "kind": "interest",
+            "lat": 48.196, "lon": 11.61, "radius_m": 1800, **body}
     resp = client.post("/communities", json=body, headers=headers)
     assert resp.status_code == 201, resp.text
     return resp.json()

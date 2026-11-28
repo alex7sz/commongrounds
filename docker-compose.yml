@@ -37,8 +37,18 @@ services:
       APNS_SANDBOX: ${APNS_SANDBOX:-1}
       # POST /auth/dev (login without Apple) for the simulator, the smoke test and agents. Never set in the cloud.
       DEV_LOGIN: "1"
+      # Photos are stored in the media volume and served at /media. For a phone behind a tunnel set
+      # PHOTO_BASE_URL=https://<tunnel>/media in .env so photo URLs point at the tunnel.
+      PHOTO_STORAGE: local
+      MEDIA_DIR: /app/media
+      PHOTO_BASE_URL: ${PHOTO_BASE_URL:-}
     depends_on:
       flyway:
         condition: service_completed_successfully
     ports:
       - "8000:8000"
+    volumes:
+      - media:/app/media
+
+volumes:
+  media:

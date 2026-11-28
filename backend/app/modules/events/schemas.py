@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.modules.photos.schemas import PhotoOut
+
 # A post is an event (meet up), a need (someone, e.g. a charity, is searching for something)
 # or an offer (someone gives something away). All three live in the events table.
 Kind = Literal["event", "need", "offer"]
@@ -89,3 +91,5 @@ class EventOut(BaseModel):
     impacts: list[Impact]
     reactions: dict[str, int]
     my_reactions: list[str]
+    # Uploaded photos in display order (offers: the owner's photos for the carousel).
+    photos: list[PhotoOut]

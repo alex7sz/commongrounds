@@ -74,6 +74,30 @@ struct APIClient {
         return try Self.decoder.decode(T.self, from: data)
     }
 
+    /// Uploads one image as multipart/form-data (field "file", plus optional width/height).
+    func upload<T: Decodable>(_ path: String, jpeg: Data, width: Int?, height: Int?) async throws -> T {
+        guard let url = URL(string: baseURL.absoluteString + path) else { throw URLError(.badURL) }
+        let boundary = "Boundary-\(UUID().uuidString)"
+        var body = Data()
+        func field(_ name: String, _ value: String) {
+            body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n".utf8))
+        }
+        if let width { field("width", String(width)) }
+        if let height { field("height", String(height)) }
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"photo.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".utf8))
+        body.append(jpeg)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        if let token = tokenProvider() { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let (data, response) = try await session.upload(for: req, from: body)
+        guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else { throw APIError.http(status: http.statusCode, body: data) }
+        return try Self.decoder.decode(T.self, from: data)
+    }
+
     /// For endpoints that answer 204 No Content.
     func send(_ path: String, method: String = "POST", body: Encodable? = nil) async throws {
         let _: EmptyResponse = try await request(path, method: method, body: body)

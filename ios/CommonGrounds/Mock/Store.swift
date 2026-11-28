@@ -219,12 +219,20 @@ final class Store {
         }
         show("Posted to the newsfeed")
     }
-    func addPhoto(_ id: String) {
-        guard let e = event(id) else { return }
+    func addPhotos(_ id: String, images: [UIImage]) {
+        guard let e = event(id), !images.isEmpty else { return }
         guard e.attendeeIDs.contains(meID) else { show("Only people who joined this event can add photos"); return }
-        let tile = MockData.tiles(e.type, count: 1, offset: e.photos.count + 1)[0]
-        updateEvent(id) { $0.photos.append(tile) }
-        show("Photo added")
+        let done = images.count == 1 ? "Photo added" : "\(images.count) photos added"
+        if isLive {
+            show(images.count == 1 ? "Uploading photo…" : "Uploading \(images.count) photos…")
+            perform(done) { try await self.uploadPhotos(images, to: id, api: $0) }
+            return
+        }
+        let tiles = images.enumerated().map { i, image in
+            PhotoTile(symbol: "photo", gradientIndex: e.photos.count + i, uiImage: image)
+        }
+        updateEvent(id) { $0.photos.append(contentsOf: tiles) }
+        show(done)
     }
     func toggleReaction(_ id: String, _ r: Reaction) {
         let wasMine = event(id)?.myReactions.contains(r) == true
@@ -426,14 +434,15 @@ final class Store {
         show("Offer updated")
     }
     func createOffer(title: String, details: String, category: OfferCategory, communityID: String,
-                     place: String = "", pickup: String = "", photo: UIImage? = nil) {
+                     place: String = "", pickup: String = "", photos: [UIImage] = []) {
         if isLive {
             // An offer for one person.
             let text = [details, pickup.isEmpty ? "" : "Pick-up: \(pickup)"].filter { !$0.isEmpty }.joined(separator: "\n\n")
             let body = PostCreateBody(kind: "offer", name: title, description: text.isEmpty ? nil : text,
                                       place: place.isEmpty ? nil : place, type: category.apiValue, capacity: 1)
-            perform("Offer posted") {
-                let _: APIPost = try await $0.request("/communities/\(self.serverID(community: communityID))/events", method: "POST", body: body)
+            perform("Offer posted") { api in
+                let post: APIPost = try await api.request("/communities/\(self.serverID(community: communityID))/events", method: "POST", body: body)
+                try await self.uploadPhotos(photos, to: post.id, api: api)
             }
             return
         }
@@ -441,7 +450,7 @@ final class Store {
         offers.insert(OfferItem(id: id, title: title, details: details.isEmpty ? "Free to a good home." : details,
                                       category: category, ownerID: meID, communityID: communityID,
                                       place: place.isEmpty ? "Freimann" : place, distance: "0.1 km", postedAgo: "Just now", pickup: pickup), at: 0)
-        if let photo, let data = photo.jpegData(compressionQuality: 0.85) {
+        if let photo = photos.first, let data = photo.jpegData(compressionQuality: 0.85) {
             try? data.write(to: URL.documentsDirectory.appending(path: "offer-\(id).jpg"))
         }
         show("Offer posted")

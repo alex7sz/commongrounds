@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import PhotosUI
 
 enum EventSort: String, CaseIterable, Identifiable {
     case soonest = "Date", popular = "Popular", nearest = "Distance"
@@ -325,15 +326,7 @@ struct EventDetailView: View {
         HStack {
             Text("\(e.photos.count) photos").font(.app(14, .semibold)).foregroundStyle(Palette.muted)
             Spacer()
-            if canAdd {
-                Button { withAnimation { store.addPhoto(e.id) } } label: {
-                    Label("Add photo", systemImage: "camera")
-                        .font(.app(13, .semibold)).foregroundStyle(Palette.ink)
-                        .padding(.horizontal, 12).padding(.vertical, 7)
-                        .background(Palette.sand, in: Capsule())
-                }
-                .buttonStyle(.plain)
-            }
+            if canAdd { AddPhotosButton(eventID: e.id) }
         }
     }
 
@@ -485,7 +478,9 @@ struct PhotoViewer: View {
             TabView(selection: $index) {
                 ForEach(Array(photos.enumerated()), id: \.element.id) { i, p in
                     Group {
-                        if let name = p.imageName { Image(name).resizable().scaledToFit() }
+                        if let url = p.url { RemoteImage(url: url, fit: true) { ProgressView().tint(.white) } }
+                        else if let img = p.uiImage { Image(uiImage: img).resizable().scaledToFit() }
+                        else if let name = p.imageName { Image(name).resizable().scaledToFit() }
                         else { PhotoTileView(tile: p).aspectRatio(1, contentMode: .fit) }
                     }
                     .tag(i)
@@ -633,5 +628,36 @@ struct CreateEventView: View {
             dismiss()
         }
         .onAppear { titleFocused = true }
+    }
+}
+
+/// Picks up to 5 photos from the library and adds them to an event (uploaded in live mode).
+struct AddPhotosButton: View {
+    @Environment(Store.self) private var store
+    let eventID: String
+    @State private var items: [PhotosPickerItem] = []
+
+    var body: some View {
+        PhotosPicker(selection: $items, maxSelectionCount: 5, matching: .images) {
+            Label("Add photo", systemImage: "camera")
+                .font(.app(13, .semibold)).foregroundStyle(Palette.ink)
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(Palette.sand, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .onChange(of: items) {
+            guard !items.isEmpty else { return }
+            let picked = items
+            items = []
+            Task {
+                var images: [UIImage] = []
+                for item in picked {
+                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        images.append(image)
+                    }
+                }
+                if !images.isEmpty { withAnimation { store.addPhotos(eventID, images: images) } }
+            }
+        }
     }
 }

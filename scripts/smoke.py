@@ -127,6 +127,18 @@ def main() -> None:
     assert call("POST", "/chats/direct", bob, json={"user_id": ada_id})["id"] == direct["id"]
     step("private chat with the offer's owner")
 
+    jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * 256
+    photo = call("POST", f"/events/{event['id']}/photos", bob, expect=201,
+                 files={"file": ("p.jpg", jpeg, "image/jpeg")}, data={"width": 1600, "height": 1200})
+    for _ in range(2):
+        call("POST", f"/events/{offer['id']}/photos", bob, expect=201, files={"file": ("p.jpg", jpeg, "image/jpeg")})
+    assert [p["id"] for p in call("GET", f"/events/{event['id']}", ada)["photos"]] == [photo["id"]]
+    assert len(call("GET", f"/events/{offer['id']}", ada)["photos"]) == 2
+    served = httpx.get(photo["url"], timeout=15)
+    assert served.status_code == 200 and served.content == jpeg, f"photo URL not served: {photo['url']}"
+    call("DELETE", f"/photos/{photo['id']}", ada, expect=204)
+    step("upload photos to an event and an offer, load one by its URL, the organizer deletes it")
+
     print("Smoke test passed")
 
 

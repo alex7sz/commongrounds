@@ -206,7 +206,6 @@ extension Store {
     private func event(from p: APIPost, communityID: String) -> Event {
         let type = EventType(api: p.type) ?? .social
         let comm = community(communityID)
-        let previous = event(p.id)
         var e = Event(id: p.id, title: p.name, details: p.description ?? "", communityID: communityID,
                       organizerID: p.organizerId ?? "", date: p.startsAt ?? p.createdAt,
                       place: p.place ?? "To be announced",
@@ -217,9 +216,12 @@ extension Store {
         e.status = p.status == "took_place" ? .completed : p.status == "cancelled" ? .cancelled : .upcoming
         e.posted = p.postedAt != nil
         e.postedAt = p.postedAt
-        // Photo uploads are not built yet: finished events show the bundled photos for their type,
-        // photos added on this phone stay until the app restarts.
-        e.photos = previous?.photos ?? (e.status == .completed ? MockData.tiles(type, count: 3) : [])
+        // Uploaded photos. Seeded demo events without uploads keep the bundled photos of their type.
+        if !p.photos.isEmpty {
+            e.photos = photoTiles(p.photos, seed: EventType.allCases.firstIndex(of: type) ?? 0)
+        } else if p.id.hasPrefix("5eed0000-"), e.status == .completed {
+            e.photos = MockData.tiles(type, count: 3)
+        }
         e.impact = Store.impactLabel(events: nil, p.impacts)
         e.caption = p.caption ?? ""
         e.story = p.story ?? ""
@@ -246,7 +248,8 @@ extension Store {
                      category: OfferCategory(api: p.type) ?? .other, ownerID: p.organizerId ?? "",
                      communityID: communityID, place: p.place ?? community(communityID)?.name ?? "",
                      distance: p.distanceKm.map { String(format: "%.1f km", $0) } ?? "nearby",
-                     reservedByID: helpers(p).first, postedAgo: p.createdAt.ago)
+                     reservedByID: helpers(p).first, postedAgo: p.createdAt.ago,
+                     photos: photoTiles(p.photos, seed: 0))
     }
 
     private func chat(from c: APIChat) -> Chat {
@@ -401,5 +404,37 @@ extension GeoJSONShape {
     }
     var coordinates: [[CLLocationCoordinate2D]] {
         rings.map { $0.compactMap { $0.count >= 2 ? CLLocationCoordinate2D(latitude: $0[1], longitude: $0[0]) : nil } }
+    }
+}
+
+// MARK: - Photo uploads
+
+extension UIImage {
+    /// The photo as it is uploaded: at most `maxSide` px on the longest side, JPEG. Redrawing the image drops
+    /// its metadata, so the location where the photo was taken never leaves the phone.
+    func uploadJPEG(maxSide: CGFloat = 1600, quality: CGFloat = 0.8) -> (data: Data, width: Int, height: Int)? {
+        let longest = max(size.width, size.height)
+        let factor = longest > maxSide ? maxSide / longest : 1
+        let target = CGSize(width: (size.width * factor).rounded(), height: (size.height * factor).rounded())
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let redrawn = UIGraphicsImageRenderer(size: target, format: format).image { _ in draw(in: CGRect(origin: .zero, size: target)) }
+        guard let data = redrawn.jpegData(compressionQuality: quality) else { return nil }
+        return (data, Int(target.width), Int(target.height))
+    }
+}
+
+extension Store {
+    /// Uploads photos to a post one after the other, in the given order.
+    func uploadPhotos(_ images: [UIImage], to postID: String, api: APIClient) async throws {
+        for image in images {
+            guard let jpeg = image.uploadJPEG() else { continue }
+            let _: APIPhoto = try await api.upload("/events/\(postID)/photos", jpeg: jpeg.data,
+                                                   width: jpeg.width, height: jpeg.height)
+        }
+    }
+
+    func photoTiles(_ photos: [APIPhoto], seed: Int) -> [PhotoTile] {
+        photos.enumerated().map { i, p in PhotoTile(symbol: "photo", gradientIndex: seed + i, url: p.url) }
     }
 }

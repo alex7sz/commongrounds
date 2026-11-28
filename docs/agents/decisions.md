@@ -3,6 +3,21 @@
 Newest first. Each entry: what was decided, by whom (team = product owner's call, agent = agent's call
 that the team can override), and why. When a decision is reversed, edit or delete its entry.
 
+## 2026-11-28: photo uploads
+Team: photos are served from a **public-read Cloud Storage bucket with random keys** (option A): stable URLs
+the app can cache, no URL signing. Anyone with a photo's link can see it; links only reach members through the
+API. Switch to a private bucket with signed URLs (option B) before a real launch: only the URL building in
+`app/core/storage.py` changes. Offers can have several photos (carousel), like events. Profile photos come later.
+
+Agent:
+- Uploads go through the backend (`POST /events/{id}/photos`, multipart), not straight to the bucket: one
+  place for permissions and the DB row. Events/needs: accepted participants upload; offers: only the owner.
+  Uploader or organizer deletes. Max 5 MB, JPEG/PNG/HEIC by magic bytes, 20 photos per post.
+- The app shrinks to max 1600 px and re-encodes to JPEG before uploading, which also drops GPS metadata.
+- The bucket grants `allUsers` `storage.legacyObjectReader` (objects.get only), so it cannot be listed.
+- Local development stores files in the compose `media` volume, served at `/media` (`PHOTO_STORAGE=local`).
+- Seeded demo events without uploads still show the bundled photos of their type; real posts show only uploads.
+
 ## 2026-11-28: demo data in the cloud
 Team: the cloud database was loaded with `db/seed/dev.sql` so the hackathon demo is not empty. Real users
 join the seeded communities like any other. Remove the seed rows (ids starting `5eed0000-`) before a real launch.
