@@ -45,7 +45,9 @@ def create_community(
         {**body.model_dump(), "user_id": user.id},
     ).scalar_one()
     session.execute(
-        text("INSERT INTO memberships (community_id, user_id) VALUES (:c, :u)"),
+        text(
+            "INSERT INTO memberships (community_id, user_id, role) VALUES (:c, :u, 'admin')"
+        ),
         {"c": community_id, "u": user.id},
     )
     result = _get_or_404(session, community_id)

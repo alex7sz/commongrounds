@@ -14,7 +14,7 @@ Neighbourhood anti-loneliness app: SwiftUI iOS client, FastAPI backend, Postgres
 cp .env.example .env
 docker compose up -d --build   # db, flyway migrations, backend
 curl localhost:8000/health
-docker compose logs flyway     # expect "Successfully applied 1 migration"
+docker compose logs flyway     # a fresh database applies all migrations (currently 3)
 docker compose exec db psql -U app -c '\dt'   # check tables
 ```
 
@@ -35,6 +35,19 @@ uv run pytest
 # non-default port:
 DATABASE_URL=postgresql+psycopg://app:app@localhost:<DB_PORT>/app uv run pytest
 ```
+
+## Dev seed data
+
+`db/seed/dev.sql` fills a development database with demo users, communities, posts, tags and news
+so the app is not empty. It is for development only (never a migration, never run it in
+production). It is idempotent: fixed UUIDs and `ON CONFLICT DO NOTHING`, and it never changes or
+deletes existing rows. The seed users cannot log in.
+
+```bash
+docker compose exec -T db psql -U app -1 -v ON_ERROR_STOP=1 < db/seed/dev.sql
+```
+
+Run it from the repo root with the stack up.
 
 ## Configuration
 
@@ -78,4 +91,5 @@ so use a free HTTPS tunnel:
 - `ios/` SwiftUI app (`project.yml` is the XcodeGen spec)
 - `backend/` FastAPI service
 - `db/migrations/` Flyway SQL migrations (`V<n>__<name>.sql`)
+- `db/seed/` development-only seed data
 - `docs/` design specs and plans

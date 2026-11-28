@@ -19,7 +19,7 @@ targets:
     settings:
       base:
         # TODO(user): replace with your own bundle identifier.
-        PRODUCT_BUNDLE_IDENTIFIER: com.hackatum.community.a08654
+        PRODUCT_BUNDLE_IDENTIFIER: com.szuminska.commonground
     info:
       path: CommunityApp/Info.plist
       properties:
@@ -45,7 +45,7 @@ targets:
       - target: CommunityApp
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.hackatum.community.a08654.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.szuminska.commonground.tests
 schemes:
   CommunityApp:
     build:

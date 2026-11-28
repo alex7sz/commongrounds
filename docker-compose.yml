@@ -30,7 +30,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://app:app@db:5432/app
       JWT_SECRET: ${JWT_SECRET:-change-me}
-      APPLE_BUNDLE_ID: ${APPLE_BUNDLE_ID:-com.hackatum.community.a08654}
+      APPLE_BUNDLE_ID: ${APPLE_BUNDLE_ID:-com.szuminska.commonground}
     depends_on:
       flyway:
         condition: service_completed_successfully
