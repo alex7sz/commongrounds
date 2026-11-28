@@ -53,21 +53,35 @@ def test_create_makes_creator_member(client, db, auth):
 
 def test_nearby_orders_by_distance_and_excludes_far(client, auth):
     _, headers = auth
-    _create(client, headers, "Berlin", BERLIN)
-    _create(client, headers, "Augsburg", AUGSBURG)
-    _create(client, headers, "Munich", MUNICH)
+    created = {
+        _create(client, headers, "Berlin", BERLIN)["id"],
+        _create(client, headers, "Augsburg", AUGSBURG)["id"],
+        _create(client, headers, "Munich", MUNICH)["id"],
+    }
     resp = client.get(
         "/communities/nearby",
         params={"lat": MUNICH[0], "lon": MUNICH[1], "max_km": 100},
         headers=headers,
     )
     assert resp.status_code == 200
-    items = resp.json()
+    # other communities may already exist in the database; only look at the ones created here
+    items = [i for i in resp.json() if i["id"] in created]
     assert [i["name"] for i in items] == ["Munich", "Augsburg"]
     assert items[0]["distance_km"] == 0
     assert 55 < items[1]["distance_km"] < 70
     assert round(items[1]["distance_km"], 2) == items[1]["distance_km"]
     assert items[0]["member_count"] == 1
+
+
+def test_creator_is_admin_and_joiner_is_member(client, db, auth):
+    user, headers = auth
+    other, other_headers = _make_user(db, "Bob")
+    community = _create(client, headers, "Munich", MUNICH)
+    assert client.post(f"/communities/{community['id']}/join", headers=other_headers).status_code == 204
+    rows = db.execute(
+        text("SELECT user_id, role FROM memberships WHERE community_id = :c"), {"c": community["id"]}
+    )
+    assert {str(r[0]): r[1] for r in rows} == {str(user.id): "admin", str(other.id): "member"}
 
 
 @pytest.mark.parametrize(

@@ -2,6 +2,10 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.core.auth import AuthError
+from app.modules.chat import models as _chat_models  # noqa: F401  (registers tables)
+from app.modules.impact import models as _impact_models  # noqa: F401  (registers tables)
+from app.modules.news import models as _news_models  # noqa: F401  (registers tables)
+from app.modules.photos import models as _photos_models  # noqa: F401  (registers tables)
 from app.modules.communities.router import router as communities_router
 from app.modules.events.router import router as events_router
 from app.modules.chat.router import router as chat_router
