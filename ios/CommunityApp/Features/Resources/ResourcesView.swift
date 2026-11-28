@@ -2,14 +2,21 @@ import SwiftUI
 
 struct ResourcesView: View {
     @Environment(Store.self) private var store
-    @State private var category: ResourceCategory? = nil
-    @State private var mineOnly = false
+    @State private var categories: Set<ResourceCategory> = []
+    @State private var scope = 0   // 0 all, 1 my offers
+    @State private var query = ""
     @State private var showCreate = false
+    @State private var showFilter = false
 
     private var items: [ResourceItem] {
-        store.resources.filter { store.active.contains($0.communityID) && (category == nil || $0.category == category) }
-            .filter { !mineOnly || $0.ownerID == store.meID }
+        store.resources.filter { store.active.contains($0.communityID) }
+            .filter { scope != 1 || $0.ownerID == store.meID }
+            // search and category filter only apply to the "All" list
+            .filter { scope != 0 || categories.isEmpty || categories.contains($0.category) }
+            .filter { scope != 0 || query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) || $0.details.localizedCaseInsensitiveContains(query) }
     }
+
+    private var filtersActive: Bool { !categories.isEmpty }
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
@@ -19,30 +26,22 @@ struct ResourcesView: View {
                 ZStack(alignment: .bottomTrailing) {
                     ScrollView {
                         VStack(spacing: 14) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Share, don't throw away").font(.app(22, .heavy)).foregroundStyle(Palette.ink)
-                                Text("Free things from your neighbors, from monitors to apples.")
-                                    .font(.app(14)).foregroundStyle(Palette.muted)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
-
-                            Picker("Filter", selection: $mineOnly) {
-                                Text("Nearby").tag(false)
-                                Text("My offers").tag(true)
-                            }
-                            .pickerStyle(.segmented).padding(.horizontal, 16)
-
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack {
-                                    FilterChip(title: "All", selected: category == nil) { category = nil }
-                                    ForEach(ResourceCategory.allCases) { c in
-                                        FilterChip(title: c.rawValue, symbol: c.symbol, selected: category == c) { category = (category == c ? nil : c) }
-                                    }
+                            ScopeTabs(titles: ["All", "My offers"], selection: $scope)
+                            if scope == 0 {
+                                SearchFilterRow(placeholder: "Search free things", query: $query) {
+                                    Button { showFilter = true } label: { FilterIcon(active: filtersActive) }.buttonStyle(.plain)
+                                        .popover(isPresented: $showFilter) { FilterPopover(mineOnly: .constant(false), categories: $categories) }
                                 }
-                                .padding(.horizontal, 16)
+                                ActiveFilters(active: filtersActive, onClear: { categories = [] }) {
+                                    ForEach(ResourceCategory.allCases.filter { categories.contains($0) }) { Pill(text: $0.rawValue, symbol: $0.symbol, tint: $0.gradient.0) }
+                                }
                             }
                             if items.isEmpty {
-                                EmptyState(symbol: "shippingbox", title: "Nothing offered here", message: "Got something you don't need anymore? Offer it!")
+                                if scope == 1 {
+                                    EmptyState(symbol: "gift", title: "No offers yet", message: "Tap \"Offer something\" to give away things or your time.")
+                                } else {
+                                    EmptyState(symbol: "shippingbox", title: "Nothing offered here", message: "Got something you don't need anymore? Offer it for free!")
+                                }
                             }
                             LazyVGrid(columns: columns, spacing: 14) {
                                 ForEach(items) { item in
@@ -52,6 +51,7 @@ struct ResourcesView: View {
                             .padding(.horizontal, 16)
                         }
                         .padding(.vertical, 14).padding(.bottom, 70)
+                        .animation(nil, value: scope)
                     }
                     FAB(label: "Offer something", symbol: "gift.fill") { showCreate = true }
                 }
@@ -144,7 +144,7 @@ struct ResourceDetailView: View {
                         if mine {
                             Pill(text: "This is your offer", symbol: "checkmark.circle.fill")
                         } else if reservedByMe {
-                            PrimaryButton(title: "Open chat with \(store.user(r.ownerID).firstName)", symbol: "bubble.left.fill") { store.openChat("chat-" + r.id) }
+                            PrimaryButton(title: "Message \(store.user(r.ownerID).firstName)", symbol: "bubble.left.fill") { store.openChat("chat-" + r.id) }
                         } else if r.reservedByID != nil {
                             Pill(text: "Already reserved by someone else", symbol: "lock.fill", tint: Palette.muted)
                         } else {
@@ -166,7 +166,7 @@ struct CreateResourceView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var details = ""
-    @State private var category: ResourceCategory = .electronics
+    @State private var category: ResourceCategory = .clothing
     @State private var communityID = ""
 
     var body: some View {

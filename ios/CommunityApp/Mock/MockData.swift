@@ -238,41 +238,73 @@ enum MockData {
     }
 
     static let skills: [SkillRequest] = [
-        SkillRequest(id: "s1", title: "Help setting up my new laptop", details: "Need a hand with email, backups and printer setup. About an hour, I'll make tea!",
-                     category: .tech, requesterID: "lena", communityID: "freimann", when: "Sat afternoon", helperIDs: ["tobi"], needed: 1, chatID: "chat-s1"),
-        SkillRequest(id: "s2", title: "German conversation partner", details: "I moved here recently and would love to practice casual German over coffee once a week.",
-                     category: .language, requesterID: "emma", communityID: "munich", when: "Weekly, flexible", helperIDs: [], needed: 1, chatID: "chat-s2"),
-        SkillRequest(id: "s3", title: "Carrying a sofa to the 3rd floor", details: "No elevator, 2 people are not enough. Pizza after!",
-                     category: .moving, requesterID: "david", communityID: "freimann", when: "Sun 11:00", helperIDs: ["jonas", "mira"], needed: 3, chatID: "chat-s3"),
-        SkillRequest(id: "s4", title: "Bike won't shift gears", details: "Rear derailleur seems stuck. I have tools but no idea what I'm doing.",
-                     category: .repair, requesterID: "mira", communityID: "munich", when: "Any evening", helperIDs: [], needed: 1, chatID: "chat-s4"),
-        SkillRequest(id: "s5", title: "Plant sitter for two weeks", details: "Watering about 20 plants and a balcony of herbs while I'm away. Key is with a neighbor.",
-                     category: .garden, requesterID: "me", communityID: "freimann", when: "Aug 4–18", helperIDs: ["sofia"], needed: 1, chatID: "chat-s5"),
-        SkillRequest(id: "s6", title: "Dog walk for an elderly neighbor", details: "Mrs. Lindner has a small, very friendly terrier and could use a walk on weekdays around noon.",
-                     category: .care, requesterID: "anna", communityID: "freimann", when: "Weekdays, noon", helperIDs: ["lena", "murat"], needed: 3, chatID: "chat-s6"),
-        SkillRequest(id: "s7", title: "Maths tutoring, grade 8", details: "Looking for someone patient to explain fractions and equations. Mostly confidence-building.",
-                     category: .learning, requesterID: "sofia", communityID: "munich", when: "Tue / Thu", helperIDs: [], needed: 1, chatID: "chat-s7"),
+        SkillRequest(id: "s1", title: "Non-perishable food for the Tafel", details: "Pasta, rice, canned vegetables, oil, coffee. Anything with a long shelf life. Shelves are almost empty before the weekend.",
+                     category: .food, requesterID: "anna", communityID: "freimann", when: "Drop-off Sat 10–14", helperIDs: ["tobi", "lena"], needed: 10, chatID: "chat-s1",
+                     organization: "Tafel Freimann", place: "Lerchenauer Str. 21"),
+        SkillRequest(id: "s2", title: "Winter coats and warm boots", details: "Adult sizes S–XL, clean and in good shape. People are queuing for coats since the first frost.",
+                     category: .clothing, requesterID: "david", communityID: "munich", when: "Until Dec 15", helperIDs: [], needed: 20, chatID: "chat-s2",
+                     organization: "Kleiderkammer München", place: "Schwanthalerstr. 40"),
+        SkillRequest(id: "s3", title: "School bags and supplies", details: "Backpacks, notebooks, pens and geometry sets for refugee kids starting school.",
+                     category: .school, requesterID: "emma", communityID: "munich", when: "Any weekday 9–17", helperIDs: ["jonas", "mira"], needed: 15, chatID: "chat-s3",
+                     organization: "Kinderhilfe Schwabing", place: "Leopoldstr. 77"),
+        SkillRequest(id: "s4", title: "Hygiene items for a women's shelter", details: "Shampoo, toothpaste, pads, diapers. Unopened packages only, please.",
+                     category: .hygiene, requesterID: "lena", communityID: "freimann", when: "Ongoing", helperIDs: [], needed: 10, chatID: "chat-s4",
+                     organization: "Frauenhaus Nord", place: "Pick-up possible"),
+        SkillRequest(id: "s5", title: "Warm blankets and sleeping bags", details: "For the winter emergency shelter. Washed and folded is perfect.",
+                     category: .household, requesterID: "me", communityID: "freimann", when: "Before Dec 20", helperIDs: ["sofia"], needed: 12, chatID: "chat-s5",
+                     pendingHelperIDs: ["murat"], organization: "Winternothilfe Freimann", place: "Mitterfeldstr. 3"),
+        SkillRequest(id: "s6", title: "Board games for the senior club", details: "Chess, Rummikub, card games and puzzles for the Tuesday afternoon group.",
+                     category: .toys, requesterID: "sofia", communityID: "munich", when: "Next Tuesday", helperIDs: ["murat"], needed: 5, chatID: "chat-s6",
+                     organization: "Seniorentreff Milbertshofen", place: "Am Hart 12"),
+        SkillRequest(id: "s12", title: "Toys for the children's ward", details: "New or like-new toys, puzzles and picture books for the Christmas party. No loud or battery-hungry ones, please.",
+                     category: .toys, requesterID: "jonas", communityID: "munich", when: "Until Dec 18", helperIDs: ["mira"], needed: 10, chatID: "chat-s12",
+                     organization: "Klinikclowns München", place: "Lindwurmstr. 4"),
+        SkillRequest(id: "s7", title: "Maths tutoring for grade 8", details: "Patient volunteers to explain fractions and equations to kids who fell behind. One hour a week is already a big help.",
+                     category: .tutoring, requesterID: "emma", communityID: "munich", when: "Tue / Thu afternoons", helperIDs: ["sofia"], needed: 4, chatID: "chat-s7",
+                     organization: "Lernpaten Schwabing", place: "Leopoldstr. 77"),
+        SkillRequest(id: "s8", title: "German conversation partners", details: "Newcomers want to practise casual German over coffee. No teaching experience needed, just time and a friendly ear.",
+                     category: .tutoring, requesterID: "david", communityID: "munich", when: "Weekly, flexible", helperIDs: [], needed: 8, chatID: "chat-s8",
+                     organization: "Café Willkommen", place: "Schwanthalerstr. 40"),
+        SkillRequest(id: "s9", title: "Bike mechanics for the repair workshop", details: "Know your way around a derailleur? We repair donated bikes for people who can't afford one.",
+                     category: .repair, requesterID: "anna", communityID: "freimann", when: "Saturdays 10–14", helperIDs: ["tobi", "jonas"], needed: 5, chatID: "chat-s9",
+                     organization: "Fahrradwerkstatt Freimann", place: "Lerchenauer Str. 21"),
+        SkillRequest(id: "s10", title: "Laptop and phone help for seniors", details: "Set up email, video calls and online banking. Mostly patience and a bit of tech know-how.",
+                     category: .tech, requesterID: "lena", communityID: "munich", when: "First Wednesday of the month", helperIDs: [], needed: 3, chatID: "chat-s10",
+                     organization: "Seniorentreff Milbertshofen", place: "Am Hart 12"),
+        SkillRequest(id: "s11", title: "Visitors for the care home", details: "Residents love a chat, a walk in the garden or a game of cards. Even one afternoon a month matters.",
+                     category: .care, requesterID: "mira", communityID: "freimann", when: "Weekends, flexible", helperIDs: ["murat"], needed: 6, chatID: "chat-s11",
+                     organization: "Seniorenheim Freimann", place: "Heidemannstr. 5"),
     ]
 
     static let resources: [ResourceItem] = [
-        ResourceItem(id: "r1", title: "24\" Dell monitor", details: "Works perfectly, just upgraded. HDMI and DisplayPort cables included.", category: .electronics,
+        ResourceItem(id: "r1", title: "24\" Dell monitor", details: "Works perfectly, just upgraded. HDMI and DisplayPort cables included.", category: .household,
                      ownerID: "tobi", communityID: "freimann", place: "Freimann, near U-Bahn", distance: "0.4 km", postedAgo: "2h ago"),
-        ResourceItem(id: "r2", title: "Kids' bike, 16 inch", details: "Blue, training wheels included. Outgrown by my daughter, needs a new owner.", category: .bikes,
+        ResourceItem(id: "r2", title: "Kids' bike, 16 inch", details: "Blue, training wheels included. Outgrown by my daughter, needs a new owner.", category: .toys,
                      ownerID: "anna", communityID: "freimann", place: "Ackermannbogen", distance: "1.1 km", postedAgo: "Yesterday"),
         ResourceItem(id: "r3", title: "Apples from my tree", details: "Way too many! Come with a bag or basket and pick as many as you like.", category: .food,
                      ownerID: "sofia", communityID: "freimann", place: "Freimann, Garden", distance: "0.8 km", postedAgo: "3h ago"),
-        ResourceItem(id: "r4", title: "Bookshelf (white)", details: "Solid shelf, 80 × 200 cm. You'd need to pick it up and carry it down two floors.", category: .furniture,
+        ResourceItem(id: "r4", title: "Bookshelf (white)", details: "Solid shelf, 80 × 200 cm. You'd need to pick it up and carry it down two floors.", category: .household,
                      ownerID: "emma", communityID: "munich", place: "Schwabing", distance: "3.2 km", postedAgo: "2 days ago"),
-        ResourceItem(id: "r5", title: "20 moving boxes", details: "Sturdy boxes, used once. Great for your next move. Free to a good home.", category: .other,
+        ResourceItem(id: "r5", title: "20 moving boxes", details: "Sturdy boxes, used once. Great for your next move. Free to a good home.", category: .household,
                      ownerID: "david", communityID: "freimann", place: "Freimann, Hochstraße", distance: "0.6 km", postedAgo: "5h ago"),
-        ResourceItem(id: "r6", title: "Garden tool set", details: "Spade, rake, hand trowel and gloves. Lightly used, still sharp.", category: .garden,
+        ResourceItem(id: "r6", title: "Garden tool set", details: "Spade, rake, hand trowel and gloves. Lightly used, still sharp.", category: .household,
                      ownerID: "murat", communityID: "munich", place: "Milbertshofen", distance: "2.0 km", postedAgo: "Today"),
         ResourceItem(id: "r7", title: "Tomatoes & fresh herbs", details: "Homegrown on the balcony: cherry tomatoes, basil, mint. Ring the bell!", category: .food,
                      ownerID: "me", communityID: "freimann", place: "Freimann, Mitterfeldstraße", distance: "0.1 km", postedAgo: "1h ago"),
-        ResourceItem(id: "r8", title: "Paperbacks (German & English)", details: "About 30 novels and a few cookbooks. Take what you like, leave the rest.", category: .books,
+        ResourceItem(id: "r8", title: "Paperbacks (German & English)", details: "About 30 novels and a few cookbooks. Take what you like, leave the rest.", category: .school,
                      ownerID: "lena", communityID: "freimann", place: "Freimann", distance: "0.5 km", postedAgo: "4 days ago"),
-        ResourceItem(id: "r9", title: "Road bike, 56 cm", details: "Needs new brake pads, otherwise in good shape. Great project for the Bike Repair crowd!", category: .bikes,
+        ResourceItem(id: "r9", title: "Road bike, 56 cm", details: "Needs new brake pads, otherwise in good shape. Great project for the Bike Repair crowd!", category: .household,
                      ownerID: "jonas", communityID: "munich", place: "Haidhausen", distance: "4.4 km", postedAgo: "Today"),
+        ResourceItem(id: "r12", title: "Free maths tutoring", details: "Retired teacher, happy to help kids from grade 5 to 10 with maths. Once a week at my place or online.", category: .tutoring,
+                     ownerID: "hannes", communityID: "munich", place: "Schwabing", distance: "3.0 km", postedAgo: "Today"),
+        ResourceItem(id: "r13", title: "Bike repair help", details: "I can fix gears, brakes and flat tires. Bring your bike and a coffee, no charge.", category: .repair,
+                     ownerID: "tobi", communityID: "freimann", place: "Freimann", distance: "0.4 km", postedAgo: "Yesterday"),
+        ResourceItem(id: "r14", title: "Help with phone and laptop", details: "Patient help with email, video calls and setting up devices, especially for seniors.", category: .tech,
+                     ownerID: "lena", communityID: "munich", place: "Milbertshofen", distance: "2.1 km", postedAgo: "2 days ago"),
+        ResourceItem(id: "r10", title: "Bag of clothes, women's M/L", details: "Jumpers, jeans and two winter jackets. Clean and ready to wear. Take all or just what you need, or pass it on to a charity.", category: .clothing,
+                     ownerID: "mira", communityID: "freimann", place: "Freimann", distance: "0.7 km", postedAgo: "Today"),
+        ResourceItem(id: "r11", title: "Children's winter clothes, 98–110", details: "Snowsuit, boots and hats. Outgrown, but still warm.", category: .clothing,
+                     ownerID: "anna", communityID: "freimann", place: "Ackermannbogen", distance: "1.1 km", postedAgo: "Yesterday"),
     ]
 
     static func msg(_ s: String, _ t: String, _ minsAgo: Int) -> Message {
@@ -284,9 +316,9 @@ enum MockData {
             Chat(id: id, title: title, subtitle: "Event chat", kind: .event, communityID: comm, memberIDs: members,
                  messages: msgs, unread: unread, symbol: type.symbol, tint: type.gradient.0)
         }
-        func skillChat(_ id: String, _ title: String, _ comm: String, _ members: [String], _ msgs: [Message], unread: Int = 0) -> Chat {
-            Chat(id: id, title: title, subtitle: "Help group", kind: .skill, communityID: comm, memberIDs: members,
-                 messages: msgs, unread: unread, symbol: "hand.raised.fill", tint: Palette.plum)
+        func helpChat(_ skill: String, helper: String, _ title: String, _ comm: String, _ cat: SkillCategory, _ msgs: [Message], unread: Int = 0) -> Chat {
+            Chat(id: "chat-\(skill)-\(helper)", title: title, subtitle: "with \(helper.capitalized)", kind: .skill, communityID: comm, memberIDs: ["me", helper],
+                 messages: msgs, unread: unread, symbol: cat.symbol, tint: cat.tint, helpID: skill, helperID: helper)
         }
         return [
             eventChat("chat-e1", "Clean-up at Fröttmaninger Heide", "freimann", .cleanup, ["anna", "tobi", "lena"], [
@@ -322,19 +354,14 @@ enum MockData {
                 msg("emma", "That was so much fun! Can we do it again in autumn?", 1100),
                 msg("me", "Absolutely, I'll post photos tonight.", 1000),
             ], unread: 3),
-            skillChat("chat-s1", "Laptop setup for Lena", "freimann", ["lena", "tobi"], [
-                msg("tobi", "Happy to help! Saturday at 3?", 700),
-                msg("lena", "Perfect, thank you so much!", 650),
-            ], unread: 1),
-            skillChat("chat-s2", "German conversation", "munich", ["emma"], [msg("emma", "Looking forward to meeting someone!", 5000)]),
-            skillChat("chat-s3", "Sofa carry team", "freimann", ["david", "jonas", "mira"], [msg("david", "We need one more person, then we're set.", 400)]),
-            skillChat("chat-s4", "Bike gears with Mira", "munich", ["mira"], [msg("mira", "Thanks for reading, anyone around Wed?", 3000)]),
-            skillChat("chat-s5", "Plant sitting", "freimann", ["me", "sofia"], [
-                msg("sofia", "I'm in! Which balcony plants need the most water?", 2000),
-                msg("me", "The basil is a drama queen 🌿", 1900),
+            helpChat("s5", helper: "sofia", "Warm blankets and sleeping bags", "freimann", .household, [
+                msg("sofia", "I have three wool blankets. Where do I drop them?", 2000),
+                msg("me", "Mitterfeldstr. 3, ring the bell 🧣", 1900),
+                msg("me", "Help done ✓ Thank you so much!", 1800),
             ]),
-            skillChat("chat-s6", "Walks for Mrs. Lindner", "freimann", ["anna", "lena", "murat"], [msg("anna", "Schedule is in the doc. Thank you!", 1200)]),
-            skillChat("chat-s7", "Maths tutoring", "munich", ["sofia"], [msg("sofia", "Thanks for reaching out soon!", 6000)]),
+            helpChat("s5", helper: "murat", "Warm blankets and sleeping bags", "freimann", .household, [
+                msg("murat", "Hi! I can bring two sleeping bags tomorrow evening.", 90),
+            ], unread: 1),
         ]
     }
 }

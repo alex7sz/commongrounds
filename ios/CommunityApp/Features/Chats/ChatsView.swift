@@ -3,8 +3,12 @@ import SwiftUI
 struct ChatsView: View {
     @Environment(Store.self) private var store
 
+    @State private var query = ""
+
     private var chats: [Chat] {
         store.chats.filter { c in
+            query.isEmpty || c.title.localizedCaseInsensitiveContains(query) || c.kind.rawValue.localizedCaseInsensitiveContains(query)
+        }.filter { c in
             guard c.memberIDs.contains(store.meID) else { return false }
             if let id = c.communityID { return store.active.contains(id) }
             return true
@@ -18,6 +22,7 @@ struct ChatsView: View {
             ScreenFrame {
                 ScrollView {
                     LazyVStack(spacing: 10) {
+                        SearchBar(placeholder: "Search chats", text: $query).padding(.bottom, 4)
                         if chats.isEmpty {
                             EmptyState(symbol: "bubble.left.and.bubble.right", title: "No chats yet",
                                        message: "Join an event, offer help or claim an item to start a conversation.")
@@ -70,7 +75,7 @@ struct ChatView: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        if let c = store.chat(chatID) {
+        if let c = store.chat(chatID) ?? store.draftChat(chatID) {
             VStack(spacing: 0) {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -88,6 +93,15 @@ struct ChatView: View {
                         if let last = c.messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
                     }
                     .onAppear { if let last = c.messages.last { proxy.scrollTo(last.id, anchor: .bottom) } }
+                }
+                if store.canConfirmHelp(chatID: chatID) {
+                    VStack(spacing: 8) {
+                        Text("\(store.user(c.helperID ?? "").firstName) offered to help. Did it work out?")
+                            .font(.app(13)).foregroundStyle(Palette.muted)
+                        PrimaryButton(title: "Help done", symbol: "checkmark.circle.fill") { withAnimation(.snappy) { store.confirmHelp(chatID: chatID) } }
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 10).background(Palette.surface)
+                    .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
                 }
                 inputBar
             }

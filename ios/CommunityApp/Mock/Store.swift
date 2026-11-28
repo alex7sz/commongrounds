@@ -9,6 +9,9 @@ final class Store {
     var tab: AppTab = .feed
     var toast: String?
     var chatPath: [String] = []
+    /// Chat shown as a sheet over the current screen (used by "I can help", so the user stays in context).
+    var presentedChatID: String?
+    var draftHelpSkillID: String?
 
     /// "me" in mock mode, the backend user id in live mode.
     var meID = "me"
@@ -233,29 +236,56 @@ final class Store {
     }
 
     // MARK: Skills
-    func toggleHelp(_ id: String) {
-        guard let s = skills.first(where: { $0.id == id }), let i = skills.firstIndex(where: { $0.id == id }) else { return }
-        if isLive {
-            let helping = s.helperIDs.contains(meID)
-            perform(helping ? "You're no longer helping" : "Thanks! You joined the help group") {
-                try await $0.send("/events/\(id)/\(helping ? "leave" : "join")")
-            }
-            return
-        }
-        if s.helperIDs.contains(meID) {
-            skills[i].helperIDs.removeAll { $0 == meID }
-            updateChat(s.chatID) { $0.memberIDs.removeAll { $0 == meID } }
-            show("You're no longer helping")
-        } else {
-            skills[i].helperIDs.append(meID)
-            updateChat(s.chatID) { if !$0.memberIDs.contains(meID) { $0.memberIDs.append(meID) } }
-            show("Thanks! You joined the help group")
+    /// Live mode only: join/leave through the backend. Mock mode uses the chat flow in `offerHelp`.
+    private func liveToggleHelp(_ id: String) {
+        guard let s = skills.first(where: { $0.id == id }) else { return }
+        let helping = s.helperIDs.contains(meID)
+        perform(helping ? "You're no longer helping" : "Thanks! You joined the help group") {
+            try await $0.send("/events/\(id)/\(helping ? "leave" : "join")")
         }
     }
-    func createSkill(title: String, details: String, category: SkillCategory, communityID: String, when: String) {
+    /// "I can help": opens (or creates) a private chat with the requester. The counter only goes up once
+    /// the requester confirms with "Help done" in that chat.
+    func offerHelp(_ id: String) {
+        if isLive { liveToggleHelp(id); return }
+        guard let i = skills.firstIndex(where: { $0.id == id }) else { return }
+        guard skills[i].requesterID != meID else { return }
+        let chatID = "chat-\(id)-\(meID)"
+        // Nothing is saved yet: the chat only becomes real once the first message is sent.
+        if chat(chatID) == nil { draftHelpSkillID = id }
+        presentChat(chatID)
+    }
+    /// Not-yet-saved chat for an "I can help" tap.
+    func draftChat(_ id: String) -> Chat? {
+        guard let sid = draftHelpSkillID, id == "chat-\(sid)-\(meID)", let s = skills.first(where: { $0.id == sid }) else { return nil }
+        return Chat(id: id, title: s.title, subtitle: "with \(user(s.requesterID).firstName)", kind: .skill,
+                    communityID: s.communityID, memberIDs: [meID, s.requesterID], messages: [],
+                    symbol: s.category.symbol, tint: s.category.tint, helpID: sid, helperID: meID)
+    }
+    private func commitDraft(_ id: String) {
+        guard let d = draftChat(id), let sid = d.helpID, let i = skills.firstIndex(where: { $0.id == sid }) else { return }
+        chats.insert(d, at: 0)
+        if !skills[i].helperIDs.contains(meID) { skills[i].pendingHelperIDs.append(meID) }
+        draftHelpSkillID = nil
+    }
+    /// Requester taps "Help done" in a chat: the helper is confirmed and the counter goes up.
+    func confirmHelp(chatID: String) {
+        guard let c = chat(chatID), let sid = c.helpID, let helper = c.helperID,
+              let i = skills.firstIndex(where: { $0.id == sid }), skills[i].requesterID == meID else { return }
+        skills[i].pendingHelperIDs.removeAll { $0 == helper }
+        if !skills[i].helperIDs.contains(helper) { skills[i].helperIDs.append(helper) }
+        updateChat(chatID) { $0.messages.append(Message(senderID: meID, text: "Help done ✓ Thank you so much!", date: Date())) }
+        show("Marked as done. Thank you!")
+    }
+    func canConfirmHelp(chatID: String) -> Bool {
+        guard let c = chat(chatID), let sid = c.helpID, let helper = c.helperID,
+              let s = skills.first(where: { $0.id == sid }) else { return false }
+        return s.requesterID == meID && s.pendingHelperIDs.contains(helper)
+    }
+    func createSkill(title: String, details: String, category: SkillCategory, communityID: String, when: String, place: String = "", organization: String? = nil) {
         if isLive {
-            // A need. The free-text "when" has no column (this tab is being replaced), so it goes into the description.
-            let text = [details, when.isEmpty ? "" : "When: \(when)"].filter { !$0.isEmpty }.joined(separator: "\n\n")
+            // A need. The free-text "when"/"place" have no columns yet, so they go into the description.
+            let text = [details, when.isEmpty ? "" : "When: \(when)", place.isEmpty ? "" : "Where: \(place)"].filter { !$0.isEmpty }.joined(separator: "\n\n")
             let body = PostCreateBody(kind: "need", name: title, description: text.isEmpty ? nil : text, type: category.apiValue)
             perform("Request posted") {
                 let _: APIPost = try await $0.request("/communities/\(self.serverID(community: communityID))/events", method: "POST", body: body)
@@ -264,12 +294,11 @@ final class Store {
         }
         let id = "s-" + UUID().uuidString.prefix(6)
         let chatID = "chat-" + id
-        skills.insert(SkillRequest(id: id, title: title, details: details.isEmpty ? "Any help is appreciated!" : details, category: category,
+        skills.insert(SkillRequest(id: id, title: title, details: details.isEmpty ? "Every donation helps!" : details, category: category,
                                    requesterID: meID, communityID: communityID, when: when.isEmpty ? "Flexible" : when,
-                                   helperIDs: [], needed: 1, chatID: chatID), at: 0)
-        chats.insert(Chat(id: chatID, title: title, subtitle: "Help group", kind: .skill, communityID: communityID, memberIDs: [meID],
-                          messages: [], symbol: "hand.raised.fill", tint: Palette.plum), at: 0)
-        show("Request posted")
+                                   helperIDs: [], needed: 1, chatID: chatID,
+                                   organization: organization, place: place), at: 0)
+        show("Your request is live")
     }
 
     // MARK: Resources
@@ -329,6 +358,10 @@ final class Store {
         tab = .messages
         chatPath = [id]
     }
+    func presentChat(_ id: String) {
+        guard chat(id)?.memberIDs.contains(meID) == true || draftChat(id) != nil else { show("Only members can open this chat"); return }
+        presentedChatID = id
+    }
     func markRead(_ id: String) {
         updateChat(id) { $0.unread = 0 }
         if isLive {
@@ -354,6 +387,7 @@ final class Store {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
         if isLive { sendLive(t, in: chatID); return }
+        if chat(chatID) == nil { commitDraft(chatID) }
         updateChat(chatID) { $0.messages.append(Message(senderID: meID, text: t, date: Date())) }
         // A friendly mock reply so the chat feels alive.
         guard let c = chat(chatID), let replier = c.memberIDs.filter({ $0 != meID }).randomElement() else { return }
