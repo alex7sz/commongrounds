@@ -70,7 +70,7 @@ private struct CharityRegisterRequest: Encodable {
     let websiteURL: String
     let donationURL: String
     let city: String
-    let demoCode: String?
+    let demoVerify: Bool
 }
 
 private struct AuthResponse: Decodable {
@@ -129,13 +129,13 @@ final class AuthStore {
     }
 
     func registerCharity(name: String, email: String, password: String, legalName: String,
-                         websiteURL: String, donationURL: String, city: String, demoCode: String?) async throws {
+                         websiteURL: String, donationURL: String, city: String, demoVerify: Bool) async throws {
         let unauthenticated = APIClient(baseURL: baseURL, tokenProvider: { nil }, session: session)
         let response: AuthResponse = try await unauthenticated.request(
             "/auth/charity/register", method: "POST",
             body: CharityRegisterRequest(email: email, password: password, name: name,
                                          legalName: legalName, websiteURL: websiteURL,
-                                         donationURL: donationURL, city: city, demoCode: demoCode))
+                                         donationURL: donationURL, city: city, demoVerify: demoVerify))
         storage.save(response.accessToken)
         accessToken = response.accessToken
     }

@@ -299,3 +299,20 @@ def test_reports_suspend_the_badge(client, monkeypatch):
     assert client.get("/me/charity", headers=_auth(r)).json()["verification_status"] == "suspended"
     # reporting twice or reporting yourself does not count
     assert client.post(f"/charities/{cid}/report", json={"reason": "my own"}, headers=_auth(r)).status_code == 422
+
+
+def test_demo_verify_toggle_only_works_in_dev(client, monkeypatch):
+    import dataclasses
+
+    from app.modules.users import router as users_router
+
+    body = lambda n: {"name": "O", "email": f"o@{n}.example", "password": "correct horse", "legal_name": f"Toggle {n}",
+                      "website_url": f"https://{n}.example", "donation_url": f"https://{n}.example/d", "city": "Munich", "demo_verify": True}
+    monkeypatch.setattr(users_router, "_send_auth_email", lambda *a: None)
+    for dev, expected in ((True, "verified"), (False, "pending")):
+        monkeypatch.setattr(users_router, "settings", dataclasses.replace(users_router.settings, dev_login=dev))
+        name = "sunflower" if dev else "quarrymill"
+        r = client.post("/auth/charity/register", json=body(name))
+        assert r.status_code == 200
+        h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        assert client.get("/me/charity", headers=h).json()["verification_status"] == expected

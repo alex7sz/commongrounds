@@ -41,6 +41,8 @@ class CharityRegisterIn(EmailRegisterIn):
     donation_url: str = Field(min_length=8, max_length=500)
     city: str = Field(min_length=2, max_length=100)
     demo_code: str | None = Field(default=None, max_length=100)
+    # Local testing only: skips the review. Ignored unless the backend runs with DEV_LOGIN=1.
+    demo_verify: bool = False
 
 
 class DevLoginIn(BaseModel):

@@ -119,7 +119,7 @@ struct LoginView: View {
             if form.charity {
                 try await auth.registerCharity(name: form.name, email: form.email, password: form.password,
                     legalName: form.legalName, websiteURL: form.websiteURL, donationURL: form.donationURL,
-                    city: form.city, demoCode: form.demoCode.isEmpty ? nil : form.demoCode)
+                    city: form.city, demoVerify: form.demoVerify)
             } else {
                 try await auth.register(name: form.name, email: form.email, password: form.password)
             }
@@ -135,7 +135,7 @@ struct LoginView: View {
 
 struct EmailAuthForm {
     var signUp: Bool; var charity: Bool; var name: String; var email: String; var password: String
-    var legalName: String; var websiteURL: String; var donationURL: String; var city: String; var demoCode: String
+    var legalName: String; var websiteURL: String; var donationURL: String; var city: String; var demoVerify: Bool
 }
 
 struct EmailAuthView: View {
@@ -145,7 +145,7 @@ struct EmailAuthView: View {
     @State private var signUp = false; @State private var charity = false
     @State private var name = ""; @State private var email = ""; @State private var password = ""
     @State private var legalName = ""; @State private var websiteURL = "https://"; @State private var donationURL = "https://"
-    @State private var city = "Munich"; @State private var demoCode = ""; @State private var busy = false; @State private var error: String?
+    @State private var city = "Munich"; @State private var demoVerify = false; @State private var busy = false; @State private var error: String?
 
     var body: some View {
         NavigationStack {
@@ -167,7 +167,9 @@ struct EmailAuthView: View {
                         TextField("Official website", text: $websiteURL).keyboardType(.URL).textInputAutocapitalization(.never).fieldStyle()
                         TextField("Donation page", text: $donationURL).keyboardType(.URL).textInputAutocapitalization(.never).fieldStyle()
                         TextField("City", text: $city).fieldStyle()
-                        TextField("Demo verification code (local testing only)", text: $demoCode).fieldStyle()
+                        #if DEBUG
+                        Toggle("Skip verification (testing only)", isOn: $demoVerify).font(.app(15, .medium)).tint(Palette.primary)
+                        #endif
                         Text("Real charity accounts are reviewed before receiving the verified badge.").font(.app(12)).foregroundStyle(Palette.muted)
                     }
                     if let error { ErrorBanner(text: error) }
@@ -184,7 +186,7 @@ struct EmailAuthView: View {
     private func submit() {
         error = nil; busy = true
         let form = EmailAuthForm(signUp: signUp, charity: charity, name: name, email: email, password: password,
-            legalName: legalName, websiteURL: websiteURL, donationURL: donationURL, city: city, demoCode: demoCode)
+            legalName: legalName, websiteURL: websiteURL, donationURL: donationURL, city: city, demoVerify: demoVerify)
         Task { do { try await onSubmit(form) } catch let e { self.error = friendlyMessage(e); busy = false } }
     }
 }

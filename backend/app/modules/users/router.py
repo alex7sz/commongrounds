@@ -1,4 +1,5 @@
 import hmac
+import logging
 import secrets
 import smtplib
 import uuid
@@ -77,6 +78,8 @@ def _issue_auth_token(session: Session, user: User, kind: str, hours: int) -> st
 def _send_auth_email(recipient: str, subject: str, body: str, debug_token: str | None) -> None:
     if not settings.smtp_host:
         if settings.dev_login:
+            # Local testing without SMTP: the code is readable in `docker compose logs backend`.
+            logging.getLogger("uvicorn.error").warning("DEV EMAIL to %s | %s | code: %s", recipient, subject, debug_token)
             return
         raise HTTPException(status_code=503, detail="Email delivery is not configured")
     message = EmailMessage()
@@ -166,7 +169,7 @@ def register_charity(body: CharityRegisterIn, session: Session = Depends(get_ses
             raise HTTPException(status_code=409, detail="A charity with this name or website is already registered")
         if trust.looks_like(other_host, other_key, host, key):
             raise HTTPException(status_code=409, detail="This name or website is too similar to an existing charity")
-    demo_verified = settings.dev_login and settings.charity_demo_code and body.demo_code == settings.charity_demo_code
+    demo_verified = settings.dev_login and (body.demo_verify or (settings.charity_demo_code and body.demo_code == settings.charity_demo_code))
     user = User(email=email, password_hash=auth.hash_password(body.password), name=body.name.strip(), account_type="charity",
                 email_verified=settings.dev_login)
     session.add(user)
@@ -179,7 +182,7 @@ def register_charity(body: CharityRegisterIn, session: Session = Depends(get_ses
         verification_status="verified" if demo_verified else "pending",
         verified_at=datetime.now(UTC) if demo_verified else None,
     ))
-    if not user.email_verified:
+    if not user.email_verified or settings.dev_login:
         raw = _issue_auth_token(session, user, "email_verification", 24)
         _send_auth_email(email, "Verify your Common Ground charity account",
                          f"Use this verification token in Common Ground:\n\n{raw}\n", raw)
