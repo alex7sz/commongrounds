@@ -155,3 +155,24 @@ def test_endpoints_require_auth(client):
         client.post(f"/communities/{cid}/leave"),
     ]
     assert [c.status_code for c in calls] == [401] * 5
+
+
+def test_community_kind_membership_and_my_communities(client, db):
+    from tests.helpers import join, make_community, make_user
+
+    ada, ada_h = make_user(db, "Ada")
+    bob, bob_h = make_user(db, "Bob")
+    created = make_community(client, ada_h, name="Runners", kind="interest")
+    assert (created["kind"], created["slug"], created["role"], created["is_member"]) == ("interest", None, "admin", True)
+    assert created["chat_id"] is not None
+    assert (created["posted_event_count"], created["impact"]) == (0, [])
+
+    assert client.get(f"/communities/{created['id']}", headers=bob_h).json()["is_member"] is False
+    assert client.get("/me/communities", headers=bob_h).json() == []
+    join(client, created["id"], bob_h)
+    [mine] = client.get("/me/communities", headers=bob_h).json()
+    assert (mine["id"], mine["role"], mine["member_count"]) == (created["id"], "member", 2)
+    nearby = client.get("/communities/nearby?lat=48.196&lon=11.61&max_km=1", headers=bob_h).json()
+    assert [c["is_member"] for c in nearby if c["id"] == created["id"]] == [True]
+    assert client.post("/communities", json={"name": "x", "kind": "village", "lat": 1, "lon": 1, "radius_m": 5},
+                       headers=ada_h).status_code == 422

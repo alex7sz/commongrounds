@@ -52,6 +52,22 @@ struct RootView: View {
         }
         .animation(.spring(duration: 0.35), value: store.toast)
         .animation(.easeInOut(duration: 0.3), value: isSignedIn)
+        #if DEBUG
+        // `-devLogin <name>` launch argument: sign in through POST /auth/dev (simulator, agents).
+        .task {
+            if let name = UserDefaults.standard.string(forKey: "devLogin"), !name.isEmpty {
+                do { try await auth.devSignIn(name: name) } catch { store.show("Dev login failed: \(error.localizedDescription)") }
+            }
+        }
+        #endif
+        // Signed in: the Store loads from the backend. Signed out or email preview: mock data.
+        .task(id: auth.accessToken) {
+            if auth.isLoggedIn {
+                store.connect(api: auth.api, onUnauthorized: { auth.signOut() })
+            } else {
+                store.disconnect()
+            }
+        }
     }
 }
 

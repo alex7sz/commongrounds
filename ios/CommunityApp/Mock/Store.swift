@@ -10,7 +10,8 @@ final class Store {
     var toast: String?
     var chatPath: [String] = []
 
-    let meID = "me"
+    /// "me" in mock mode, the backend user id in live mode.
+    var meID = "me"
     var users = MockData.users
     var communities = MockData.communities
     var joined: [String] = ["munich", "freimann", "running"]
@@ -20,6 +21,18 @@ final class Store {
     var skills = MockData.skills
     var resources = MockData.resources
     var chats = MockData.chats
+    var impactTags = ImpactMetric.defaults
+
+    // Live mode (Core/Backend.swift). nil api = mock mode with MockData.
+    @ObservationIgnored var api: APIClient?
+    @ObservationIgnored var onUnauthorized: (() -> Void)?
+    @ObservationIgnored var serverCommunityID: [String: String] = [:]
+    @ObservationIgnored var localCommunityID: [String: String] = [:]
+    @ObservationIgnored var loadedChats: Set<String> = []
+    @ObservationIgnored var seenMessageIDs: Set<String> = []
+    @ObservationIgnored var lastMessageAt: [String: Date] = [:]
+    @ObservationIgnored var refreshTask: Task<Void, Never>?
+    @ObservationIgnored var pollTask: Task<Void, Never>?
 
     // MARK: Lookups
     var me: User { user(meID) }
@@ -65,6 +78,17 @@ final class Store {
     // MARK: Communities
     func isJoined(_ id: String) -> Bool { joined.contains(id) }
     func toggleCommunity(_ id: String) {
+        if isLive {
+            let name = community(id)?.name ?? "community"
+            let server = serverID(community: id)
+            if isJoined(id) {
+                selected.remove(id)
+                perform("You left \(name)") { try await $0.send("/communities/\(server)/leave") }
+            } else {
+                perform("Joined \(name)") { try await $0.send("/communities/\(server)/join") }
+            }
+            return
+        }
         if let i = joined.firstIndex(of: id) {
             guard joined.count > 1 else { show("Keep at least one community"); return }
             joined.remove(at: i)
@@ -75,6 +99,14 @@ final class Store {
         }
     }
     func createCommunity(name: String, kind: CommunityKind, details: String, radiusKm: Double) {
+        if isLive {
+            // TODO(location): the app has no "pick a center" step yet; new communities sit at the default location.
+            let origin = AppConfig.defaultLocation
+            let body = CommunityCreateBody(name: name, description: details.isEmpty ? nil : details, kind: kind.apiValue,
+                                           lat: origin.lat, lon: origin.lon, radiusM: Int(radiusKm * 1000))
+            perform("\(name) created") { let _: APICommunity = try await $0.request("/communities", method: "POST", body: body) }
+            return
+        }
         let id = "c-" + UUID().uuidString.prefix(6)
         let symbol = kind == .city ? "building.2.fill" : kind == .neighborhood ? "house.fill" : "person.2.fill"
         let tint = Palette.avatarTints.randomElement()!
@@ -105,6 +137,13 @@ final class Store {
 
     func toggleAttend(_ id: String) {
         guard let e = event(id) else { return }
+        if isLive {
+            let going = e.attendeeIDs.contains(meID)
+            perform(going ? "You left the event" : "You're in! See you there") {
+                try await $0.send("/events/\(id)/\(going ? "leave" : "join")")
+            }
+            return
+        }
         if e.attendeeIDs.contains(meID) {
             updateEvent(id) { $0.attendeeIDs.removeAll { $0 == meID } }
             updateChat(e.chatID) { $0.memberIDs.removeAll { $0 == meID } }
@@ -116,18 +155,34 @@ final class Store {
         }
     }
     func markCompleted(_ id: String) {
+        if isLive {
+            perform("Event marked as completed") {
+                let _: APIPost = try await $0.request("/events/\(id)/status", method: "PATCH", body: StatusBody(status: "took_place"))
+            }
+            return
+        }
         updateEvent(id) { $0.status = .completed }
         show("Event marked as completed")
     }
-    func post(_ id: String, impact: String, caption: String, story: String) {
+    /// `impact`: the metric slug and amount picked in the post sheet, if any.
+    func post(_ id: String, impact: (slug: String, amount: Double)?, caption: String, story: String) {
         guard let e = event(id) else { return }
+        let caption = caption.trimmingCharacters(in: .whitespacesAndNewlines)
+        let story = story.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isLive {
+            let body = PublishBody(caption: caption.isEmpty ? nil : caption, story: story.isEmpty ? nil : story,
+                                   impacts: impact.map { [ImpactBody(tag: $0.slug, amount: $0.amount)] } ?? [])
+            perform("Posted to the newsfeed") { let _: APIPost = try await $0.request("/events/\(id)/post", method: "POST", body: body) }
+            return
+        }
+        let label = impact.flatMap { i in impactTags.first { $0.slug == i.slug }.map { "\(i.amount.formatted()) \($0.unit)" } }
         updateEvent(id) {
             $0.posted = true
             $0.postedAt = Date()
-            $0.impact = impact.isEmpty ? e.type.defaultImpact : impact
+            $0.impact = label ?? e.type.defaultImpact
             if $0.photos.isEmpty { $0.photos = MockData.tiles(e.type, count: 2) }
-            $0.caption = caption.trimmingCharacters(in: .whitespacesAndNewlines)
-            $0.story = story.trimmingCharacters(in: .whitespacesAndNewlines)
+            $0.caption = caption
+            $0.story = story
         }
         show("Posted to the newsfeed")
     }
@@ -139,6 +194,7 @@ final class Store {
         show("Photo added")
     }
     func toggleReaction(_ id: String, _ r: Reaction) {
+        let wasMine = event(id)?.myReactions.contains(r) == true
         updateEvent(id) {
             if $0.myReactions.contains(r) {
                 $0.myReactions.remove(r); $0.reactions[r, default: 0] = max(0, $0.reactions[r, default: 0] - 1)
@@ -146,8 +202,22 @@ final class Store {
                 $0.myReactions.insert(r); $0.reactions[r, default: 0] += 1
             }
         }
+        // Shown right away (above), then confirmed by the backend.
+        if isLive { perform { try await $0.send("/events/\(id)/reactions/\(r.apiValue)", method: wasMine ? "DELETE" : "PUT") } }
     }
     func createEvent(title: String, communityID: String, type: EventType, date: Date, place: String, details: String) {
+        if isLive {
+            // TODO(location): no map pin in the form yet; the event sits next to the community's center.
+            let comm = community(communityID)
+            let body = PostCreateBody(kind: "event", name: title, description: details.isEmpty ? nil : details, startsAt: date,
+                                      place: place.isEmpty ? nil : place,
+                                      lat: comm.map { $0.latitude + 0.002 }, lon: comm.map { $0.longitude + 0.002 },
+                                      type: type.apiValue)
+            perform("Event created") {
+                let _: APIPost = try await $0.request("/communities/\(self.serverID(community: communityID))/events", method: "POST", body: body)
+            }
+            return
+        }
         let id = "e-" + UUID().uuidString.prefix(6)
         let comm = community(communityID)
         let chatID = "chat-" + id
@@ -165,6 +235,13 @@ final class Store {
     // MARK: Skills
     func toggleHelp(_ id: String) {
         guard let s = skills.first(where: { $0.id == id }), let i = skills.firstIndex(where: { $0.id == id }) else { return }
+        if isLive {
+            let helping = s.helperIDs.contains(meID)
+            perform(helping ? "You're no longer helping" : "Thanks! You joined the help group") {
+                try await $0.send("/events/\(id)/\(helping ? "leave" : "join")")
+            }
+            return
+        }
         if s.helperIDs.contains(meID) {
             skills[i].helperIDs.removeAll { $0 == meID }
             updateChat(s.chatID) { $0.memberIDs.removeAll { $0 == meID } }
@@ -176,6 +253,15 @@ final class Store {
         }
     }
     func createSkill(title: String, details: String, category: SkillCategory, communityID: String, when: String) {
+        if isLive {
+            // A need. The free-text "when" has no column (this tab is being replaced), so it goes into the description.
+            let text = [details, when.isEmpty ? "" : "When: \(when)"].filter { !$0.isEmpty }.joined(separator: "\n\n")
+            let body = PostCreateBody(kind: "need", name: title, description: text.isEmpty ? nil : text, type: category.apiValue)
+            perform("Request posted") {
+                let _: APIPost = try await $0.request("/communities/\(self.serverID(community: communityID))/events", method: "POST", body: body)
+            }
+            return
+        }
         let id = "s-" + UUID().uuidString.prefix(6)
         let chatID = "chat-" + id
         skills.insert(SkillRequest(id: id, title: title, details: details.isEmpty ? "Any help is appreciated!" : details, category: category,
@@ -190,6 +276,20 @@ final class Store {
     func claim(_ id: String) {
         guard let i = resources.firstIndex(where: { $0.id == id }) else { return }
         let r = resources[i]
+        if isLive {
+            // Claim the offer, then open the private chat with its owner and say hi.
+            let owner = user(r.ownerID).firstName
+            perform("Reserved. Say hi to \(owner)!", refreshAfter: false) { api in
+                try await api.send("/events/\(id)/join")
+                let chat: APIChat = try await api.request("/chats/direct", method: "POST", body: DirectChatBody(userId: r.ownerID))
+                let hello = "Hi \(owner)! Is the \(r.title.lowercased()) still available? I'd love to pick it up."
+                let _: APIMessage = try await api.request("/chats/\(chat.id)/messages", method: "POST", body: MessageBody(text: hello))
+                await self.refresh()
+                self.tab = .messages
+                self.chatPath = [chat.id]
+            }
+            return
+        }
         resources[i].reservedByID = meID
         let chatID = "chat-" + id
         if chat(chatID) == nil {
@@ -202,6 +302,15 @@ final class Store {
         openChat(chatID)
     }
     func createResource(title: String, details: String, category: ResourceCategory, communityID: String) {
+        if isLive {
+            // An offer for one person.
+            let body = PostCreateBody(kind: "offer", name: title, description: details.isEmpty ? nil : details,
+                                      type: category.apiValue, capacity: 1)
+            perform("Your offer is live") {
+                let _: APIPost = try await $0.request("/communities/\(self.serverID(community: communityID))/events", method: "POST", body: body)
+            }
+            return
+        }
         let id = "r-" + UUID().uuidString.prefix(6)
         resources.insert(ResourceItem(id: id, title: title, details: details.isEmpty ? "Free to a good home." : details,
                                       category: category, ownerID: meID, communityID: communityID,
@@ -211,14 +320,40 @@ final class Store {
 
     // MARK: Chats
     func openChat(_ id: String) {
+        // ResourcesView opens "chat-<offer id>": in live mode that is the private chat with the offer's owner.
+        if isLive, chat(id) == nil, id.hasPrefix("chat-"), let r = resource(String(id.dropFirst(5))) {
+            openDirectChat(with: r.ownerID)
+            return
+        }
         guard chat(id)?.memberIDs.contains(meID) == true else { show("Only members can open this chat"); return }
         tab = .messages
         chatPath = [id]
     }
-    func markRead(_ id: String) { updateChat(id) { $0.unread = 0 } }
+    func markRead(_ id: String) {
+        updateChat(id) { $0.unread = 0 }
+        if isLive {
+            perform(refreshAfter: false) { try await $0.send("/chats/\(id)/read") }
+            startPolling(id)
+        }
+    }
+
+    /// Private chat with another user, e.g. an event's organizer.
+    func openDirectChat(with userID: String) {
+        guard userID != meID else { return }
+        if isLive { openDirectChatLive(with: userID); return }
+        let id = "dm-" + userID
+        if chat(id) == nil {
+            let other = user(userID)
+            chats.insert(Chat(id: id, title: other.name, subtitle: "Private chat", kind: .direct, communityID: nil,
+                              memberIDs: [meID, userID], messages: [], symbol: "person.fill", tint: other.tint), at: 0)
+        }
+        tab = .messages
+        chatPath = [id]
+    }
     func send(_ text: String, in chatID: String) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
+        if isLive { sendLive(t, in: chatID); return }
         updateChat(chatID) { $0.messages.append(Message(senderID: meID, text: t, date: Date())) }
         // A friendly mock reply so the chat feels alive.
         guard let c = chat(chatID), let replier = c.memberIDs.filter({ $0 != meID }).randomElement() else { return }

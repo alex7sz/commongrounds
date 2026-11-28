@@ -199,7 +199,7 @@ struct ResourceItem: Identifiable, Hashable {
     var imageName: String? { UIImage(named: "res-" + id) != nil ? "res-" + id : nil }
 }
 
-enum ChatKind: String { case event = "Events", skill = "Help", resource = "Sharing", direct = "Direct" }
+enum ChatKind: String { case event = "Events", skill = "Help", resource = "Sharing", community = "Community", direct = "Direct" }
 
 struct Message: Identifiable, Hashable {
     let id = UUID()

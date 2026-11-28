@@ -2,6 +2,8 @@
 
 Neighbourhood anti-loneliness app: SwiftUI iOS client, FastAPI backend, Postgres/PostGIS.
 
+Agents (and humans who want the short version): start with `AGENTS.md` and `docs/agents/`.
+
 ## Prerequisites
 
 - Docker (with Compose)
@@ -14,7 +16,7 @@ Neighbourhood anti-loneliness app: SwiftUI iOS client, FastAPI backend, Postgres
 cp .env.example .env
 docker compose up -d --build   # db, flyway migrations, backend
 curl localhost:8000/health
-docker compose logs flyway     # a fresh database applies all migrations (currently 3)
+docker compose logs flyway     # a fresh database applies all migrations (currently 4)
 docker compose exec db psql -U app -c '\dt'   # check tables
 ```
 
@@ -38,16 +40,27 @@ DATABASE_URL=postgresql+psycopg://app:app@localhost:<DB_PORT>/app uv run pytest
 
 ## Dev seed data
 
-`db/seed/dev.sql` fills a development database with demo users, communities, posts, tags and news
-so the app is not empty. It is for development only (never a migration, never run it in
-production). It is idempotent: fixed UUIDs and `ON CONFLICT DO NOTHING`, and it never changes or
-deletes existing rows. The seed users cannot log in.
+`db/seed/dev.sql` fills a development database with the prototype's demo content (communities with
+the same slugs as the hard-coded map outlines, events, needs, offers, posted news, chats) so the app is
+not empty. It is for development only (never a migration, never run it in production). It is
+idempotent: fixed UUIDs and `ON CONFLICT DO NOTHING`, and it only fills its own rows. The seed users
+cannot log in; join their communities with your own account to see their content.
+`scripts/dev-reset.sh` drops the local database and rebuilds it with the seed.
 
 ```bash
 docker compose exec -T db psql -U app -1 -v ON_ERROR_STOP=1 < db/seed/dev.sql
 ```
 
 Run it from the repo root with the stack up.
+
+## Dev login and checks
+
+The local stack sets `DEV_LOGIN=1`, which enables `POST /auth/dev {"name": "..."}` (a login without
+Apple, one user per name). The simulator build can use it: launch with `-devLogin <name>`
+(`xcrun simctl launch booted com.szuminska.commonground -devLogin Julia`). Never set it in the cloud.
+
+`scripts/check.sh` runs the backend tests, the end-to-end smoke test (`scripts/smoke.py`, against the
+running local backend) and the iOS build.
 
 ## Configuration
 
@@ -62,11 +75,11 @@ Run it from the repo root with the stack up.
 cd ios && xcodegen generate
 ```
 
-### UI prototype (mock data)
+### Live data and mock data
 
-The app currently runs the high-fidelity UI prototype on **mock data**. Only Sign in with Apple talks to
-the backend; every other screen reads from `ios/CommunityApp/Mock/` (`Store.swift`, `MockData.swift`).
-Connecting the screens to the API means replacing the `Store` methods there, the views stay as they are.
+Signed in (Apple or dev login), every screen reads and writes the backend through `Store`
+(`ios/CommunityApp/Mock/Store.swift`, live mode in `Core/Backend.swift`). The "Continue with email"
+preview still runs on the mock data in `ios/CommunityApp/Mock/MockData.swift`.
 
 - Design tokens (colors for light/dark, Geist font): `ios/CommunityApp/Design/Theme.swift`
 - Domain types the screens use: `ios/CommunityApp/Domain/DomainModels.swift`
@@ -103,4 +116,5 @@ so use a free HTTPS tunnel:
 - `backend/` FastAPI service
 - `db/migrations/` Flyway SQL migrations (`V<n>__<name>.sql`)
 - `db/seed/` development-only seed data
-- `docs/` design specs and plans
+- `scripts/` checks, smoke test, local reset, deploy
+- `docs/agents/` index, decisions and API reference for agents; `docs/` older design specs and plans

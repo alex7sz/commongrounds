@@ -4,10 +4,15 @@ from sqlalchemy import text
 
 from app.core.db import Base
 from app.modules.communities.models import Community
-from app.modules.events.models import Event
-from app.modules.impact.models import CommunityImpactTag, EventImpactTag, ImpactTag
+from app.modules.chat.models import Chat, ChatMember, ChatRead
+from app.modules.events.models import Event, EventReaction
+from app.modules.impact.models import EventImpactTag, ImpactTag
 from app.modules.photos.models import Photo
 from app.modules.users.models import User
+
+
+def saved_now(db):
+    return db.execute(text("SELECT now()")).scalar_one()
 
 
 def test_models_roundtrip(db):
@@ -20,36 +25,42 @@ def test_models_roundtrip(db):
             "('c', ST_SetSRID(ST_MakePoint(11.5, 48.1), 4326)::geography, 100) RETURNING id"
         )
     ).scalar_one()
-    event = Event(community_id=community_id, name="Cleanup", kind="skill", direction="offer", capacity=3)
-    tag = ImpactTag(slug=f"t-{uuid.uuid4()}", name="Test tag")
+    event = Event(community_id=community_id, name="Coats", kind="offer", status="open", capacity=3, place="Hof")
+    tag = ImpactTag(slug=f"t-{uuid.uuid4()}", name="Test tag", unit="things")
     db.add_all([event, tag])
     db.flush()
     photo = Photo(event_id=event.id, uploaded_by=user.id, storage_key="k/1.jpg", content_type="image/jpeg")
     db.add_all(
         [
             photo,
-            EventImpactTag(event_id=event.id, tag_id=tag.id),
-            CommunityImpactTag(community_id=community_id, tag_id=tag.id),
+            EventImpactTag(event_id=event.id, tag_id=tag.id, amount=4),
+            EventReaction(event_id=event.id, user_id=user.id, reaction="heart"),
         ]
     )
+    chat = Chat(kind="direct", direct_key=f"k-{uuid.uuid4()}")
+    db.add(chat)
+    db.flush()
+    db.add_all([ChatMember(chat_id=chat.id, user_id=user.id), ChatRead(chat_id=chat.id, user_id=user.id, last_read_at=saved_now(db))])
     db.flush()
     db.expire_all()
 
     saved = db.get(Photo, photo.id)
-    assert saved.event_id == event.id and saved.news_id is None
+    assert saved.event_id == event.id
     assert saved.storage_key == "k/1.jpg" and saved.content_type == "image/jpeg"
     assert saved.created_at is not None
     saved_event = db.get(Event, event.id)
-    assert (saved_event.kind, saved_event.direction, saved_event.capacity) == ("skill", "offer", 3)
+    assert (saved_event.kind, saved_event.capacity, saved_event.place) == ("offer", 3, "Hof")
     assert db.get(ImpactTag, tag.id).slug == tag.slug
-    assert db.get(EventImpactTag, (event.id, tag.id)) is not None
-    assert db.get(CommunityImpactTag, (community_id, tag.id)) is not None
+    assert db.get(EventImpactTag, (event.id, tag.id)).amount == 4
+    assert db.get(EventReaction, (event.id, user.id, "heart")) is not None
+    assert db.get(ChatMember, (chat.id, user.id)) is not None
+    assert db.get(ChatRead, (chat.id, user.id)) is not None
     assert db.get(Community, community_id) is not None
 
 
 EXPECTED_TABLES = {
-    "users", "communities", "memberships", "events", "event_participants", "news",
-    "chats", "messages", "photos", "impact_tags", "event_impact_tags", "community_impact_tags",
+    "users", "communities", "memberships", "events", "event_participants", "event_reactions",
+    "chats", "chat_members", "chat_reads", "messages", "photos", "impact_tags", "event_impact_tags",
 }
 
 # PostGIS geography columns are deliberately unmapped; routers use raw SQL for them.
@@ -62,7 +73,6 @@ def test_orm_models_match_database_columns(db):
     import app.modules.communities.models  # noqa: F401
     import app.modules.events.models  # noqa: F401
     import app.modules.impact.models  # noqa: F401
-    import app.modules.news.models  # noqa: F401
     import app.modules.photos.models  # noqa: F401
     import app.modules.users.models  # noqa: F401
 

@@ -18,6 +18,9 @@ class Community(Base):
     name: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
     radius_m: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False, server_default="neighborhood")
+    # Links seeded communities to the outlines hard-coded in the iOS app (until OpenStreetMap).
+    slug: Mapped[str | None] = mapped_column(Text, unique=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )

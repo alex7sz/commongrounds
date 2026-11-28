@@ -39,6 +39,7 @@ struct APIClient {
     private static let encoder: JSONEncoder = {
         let e = JSONEncoder()
         e.keyEncodingStrategy = .convertToSnakeCase
+        e.dateEncodingStrategy = .iso8601
         return e
     }()
 
@@ -63,6 +64,25 @@ struct APIClient {
             return EmptyResponse() as! T
         }
         return try Self.decoder.decode(T.self, from: data)
+    }
+
+    /// For endpoints that answer 204 No Content.
+    func send(_ path: String, method: String = "POST", body: Encodable? = nil) async throws {
+        let _: EmptyResponse = try await request(path, method: method, body: body)
+    }
+}
+
+extension APIError {
+    var isUnauthorized: Bool {
+        if case .http(401, _) = self { return true }
+        return false
+    }
+
+    /// The backend's `detail` message when it is a plain string, for showing to the user.
+    var detail: String? {
+        guard case .http(_, let body) = self,
+              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else { return nil }
+        return json["detail"] as? String
     }
 }
 

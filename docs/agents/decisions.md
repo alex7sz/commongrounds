@@ -1,0 +1,48 @@
+# Decisions
+
+Newest first. Each entry: what was decided, by whom (team = product owner's call, agent = agent's call
+that the team can override), and why. When a decision is reversed, edit or delete its entry.
+
+## 2026-11-28: end-to-end connection (V4)
+Team:
+1. **Newsfeed = posted events.** An event that took place can (not must) be posted by its organizer with a
+   caption, a story and its impact; it then appears in the feed. The separate `news` table was dropped.
+2. **Impact = categorical metrics with an amount**: bags of litter collected (`litter-bags`), km run
+   (`km-run`), donations (`donations`, any kind: money, food, things). A community's impact is the sum over
+   its posted events. Community impact tags were dropped.
+3. **Events have a free-text place** (`events.place`) next to the optional map point.
+4. **Chats:** every post has a group chat for its accepted participants, every community has one for its
+   members, and users can open a private chat with an event's organizer. Direct chats are generic
+   user-to-user chats so they can later be opened from anywhere.
+5. **Help and Share tabs will be replaced** by a "needs" tab (a person or charity is searching for
+   something, e.g. food donations for a food bank) and an "offers" tab (members give things away), both
+   with the charity idea. Post kinds are therefore `event | need | offer` (skill/resource + direction
+   were dropped). Until the new tabs exist, Help shows needs and Share shows offers.
+6. **Communities have a kind** (city / neighborhood / interest). OpenStreetMap areas come later; outlines
+   stay hard-coded in the app, linked by `communities.slug`.
+7. **Reactions are stored** per event and user; only 🎉 ❤️ 🤩 (`party`, `heart`, `wow`).
+8. **Chat is polled** (no WebSockets).
+
+Agent:
+- Statuses depend on the kind: events `planned → took_place | cancelled`, needs/offers
+  `open → done | cancelled`. A posted event cannot change its status. The DB enforces both.
+- `capacity` counts accepted participants without the organizer; joining a full post gives 409. Offers
+  created in the app have capacity 1, so "claim" = join.
+- Joining is accepted right away for every kind (the `pending` participant status stays unused for now).
+- Reactions and creating posts need community membership; reading a single post does not.
+- `POST /auth/dev` (only with `DEV_LOGIN=1`, local compose) so tests, the smoke test, agents and the
+  simulator (`-devLogin <name>`) can log in without an Apple ID.
+- The app keeps the mock types and switches between mock data (email preview) and live data in `Store`,
+  so the views barely changed. UI changes made: the post sheet asks for a metric + amount instead of
+  free text, the event page has a "Message" button for the organizer, `ChatKind.community` was added.
+- The free-text "when" of the Help form has no column; it is appended to the need's description.
+- The dev seed mirrors the prototype's mock data (same community slugs, events, chats) so the demo looks
+  the same on live data.
+
+## 2026-11-28: earlier
+- Monorepo, modular FastAPI monolith, Flyway SQL migrations, hand-written SQLAlchemy models, PostGIS.
+- Sign in with Apple is the only real login; the backend issues its own HS256 JWT (7 days).
+- No home location is stored for users (privacy); search uses the phone's location.
+- "Anyone can join anything": distance only ranks recommendations.
+- Hosting: GCP Cloud Run + Cloud SQL (db-f1-micro), secrets in Secret Manager, migrations as a Cloud Run
+  Job before each deploy (`scripts/deploy.sh`).
