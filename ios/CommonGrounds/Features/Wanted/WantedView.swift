@@ -21,14 +21,14 @@ struct WantedCard: View {
                         } else {
                             AvatarView(user: store.user(s.requesterID), size: 44)
                         }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(s.organization ?? (mine ? "You" : store.user(s.requesterID).name))
-                                .font(.app(14, .semibold)).foregroundStyle(Palette.ink)
-                            Text(s.category.rawValue).font(.app(12, .semibold)).foregroundStyle(s.category.tint)
-                        }
+                        Text(s.organization ?? (mine ? "You" : store.user(s.requesterID).name))
+                            .font(.app(14, .semibold)).foregroundStyle(Palette.ink).lineLimit(2)
                         Spacer()
-                        if s.isFulfilled { Pill(text: "Fulfilled", symbol: "checkmark.seal.fill", tint: Palette.primary) }
-                        else { Pill(text: "Wanted", symbol: "hand.raised.fill", tint: Palette.muted) }
+                        // status and category, always at the top right
+                        HStack(spacing: 6) {
+                            if s.isFulfilled { Pill(text: "Fulfilled", symbol: "checkmark.seal.fill", tint: Palette.primary) }
+                            s.category.pill
+                        }
                     }
                     Text(s.title).font(.cardTitle).foregroundStyle(Palette.ink)
 
@@ -219,6 +219,8 @@ struct CheckpointBar: View {
     let needed: Int
 
     private var progress: Double { min(1, Double(helpers) / Double(max(needed, 1))) }
+    /// One checkpoint per person needed, at most 4.
+    private var count: Int { WantedRequest.checkpointCount(needed: needed) }
 
     private let size: CGFloat = 30
 
@@ -229,7 +231,7 @@ struct CheckpointBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Palette.sand).frame(height: 6)
                 Capsule().fill(Palette.primary).frame(width: fillWidth, height: 6)
-                ForEach(1...4, id: \.self) { i in
+                ForEach(1...count, id: \.self) { i in
                     checkpoint(i, width: w)
                 }
             }
@@ -242,9 +244,10 @@ struct CheckpointBar: View {
     }
 
     private func checkpoint(_ i: Int, width w: CGFloat) -> some View {
-        let on = progress >= Double(i) / 4 - 0.0001
-        let x: CGFloat = min(w - size / 2, max(size / 2, w * CGFloat(i) / 4 - size / 2))
-        return Text(emojis[i - 1]).font(.system(size: 16))
+        let on = progress >= Double(i) / Double(count) - 0.0001
+        let x: CGFloat = min(w - size / 2, max(size / 2, w * CGFloat(i) / CGFloat(count) - size / 2))
+        let emoji = emojis[WantedRequest.emojiSlots(count: count)[i - 1]]
+        return Text(emoji).font(.system(size: 16))
             .saturation(on ? 1 : 0).opacity(on ? 1 : 0.35)
             .frame(width: size, height: size)
             .background(Palette.surface, in: Circle())
@@ -432,8 +435,12 @@ struct CreateWantedView: View {
 
     private var emojiPicker: some View {
         VStack(alignment: .leading, spacing: 10) {
+            // one slot per person needed (at most 4), so the form shows exactly what the card will show
+            let count = WantedRequest.checkpointCount(needed: needed)
+            let slots = WantedRequest.emojiSlots(count: count)
             HStack(spacing: 10) {
-                ForEach(0..<4, id: \.self) { i in
+                ForEach(0..<count, id: \.self) { n in
+                    let i = slots[n]
                     Button { pickingSlot = i } label: {
                         VStack(spacing: 4) {
                             Text(custom[i] ?? category.emoji).font(.system(size: 26)).frame(width: 56, height: 56)
@@ -442,7 +449,7 @@ struct CreateWantedView: View {
                                     Image(systemName: "pencil.circle.fill").font(.system(size: 18))
                                         .foregroundStyle(category.tint, Palette.surface).offset(x: 4, y: 4)
                                 }
-                            Text("\((i + 1) * 25)%").font(.app(11, .semibold)).foregroundStyle(Palette.muted)
+                            Text("\((n + 1) * 100 / count)%").font(.app(11, .semibold)).foregroundStyle(Palette.muted)
                         }
                         .frame(maxWidth: .infinity)
                     }

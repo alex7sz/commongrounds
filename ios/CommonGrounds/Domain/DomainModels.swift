@@ -231,6 +231,11 @@ enum OfferCategory: String, CaseIterable, Identifiable {
 }
 
 extension WantedRequest {
+    /// Checkpoints on the progress line: one per person needed, at most 4.
+    static func checkpointCount(needed: Int) -> Int { min(max(needed, 1), 4) }
+    /// Which of the 4 stored emojis belong to the checkpoints. With fewer than 4 the last one (the finish) is always kept.
+    static func emojiSlots(count: Int) -> [Int] { count >= 4 ? [0, 1, 2, 3] : Array(0..<(count - 1)) + [3] }
+
     /// Enough confirmed helpers, or closed by the requester. Fulfilled requests leave the "All" list.
     var isFulfilled: Bool { closed || helperIDs.count >= needed }
     /// Always 4 emojis, one per checkpoint (25 / 50 / 75 / 100 %).
