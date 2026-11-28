@@ -1,4 +1,6 @@
+import CoreLocation
 import SwiftUI
+import MapKit
 import AuthenticationServices
 
 struct LoginView: View {
@@ -44,7 +46,7 @@ struct LoginView: View {
             }
         }
         .sheet(isPresented: $showEmail) {
-            EmailAuthView { emailPreviewSignIn() }
+            EmailAuthView { signUp in emailPreviewSignIn(signUp: signUp) }
         }
     }
 
@@ -137,12 +139,13 @@ struct LoginView: View {
     }
 
     /// TODO(backend): the email form is UI only for now and just opens the app with mock data.
-    private func emailPreviewSignIn() {
+    private func emailPreviewSignIn(signUp: Bool) {
         showEmail = false
         loading = true
         Task {
             try? await Task.sleep(for: .seconds(0.9))
             loading = false
+            if signUp { store.beginOnboarding() }
             store.emailPreviewSession = true
         }
     }
@@ -152,7 +155,7 @@ struct LoginView: View {
 
 struct EmailAuthView: View {
     @Environment(\.dismiss) private var dismiss
-    let onDone: () -> Void
+    let onDone: (Bool) -> Void
     @State private var signUp = false
     @State private var name = ""
     @State private var email = ""
@@ -179,7 +182,7 @@ struct EmailAuthView: View {
                         .textInputAutocapitalization(.never).autocorrectionDisabled().fieldStyle()
                     SecureField("Password", text: $password).textContentType(signUp ? .newPassword : .password).fieldStyle()
 
-                    PrimaryButton(title: signUp ? "Create account" : "Log in") { onDone() }
+                    PrimaryButton(title: signUp ? "Create account" : "Log in") { onDone(signUp) }
                         .padding(.top, 6)
                 }
                 .padding(20)
@@ -189,5 +192,324 @@ struct EmailAuthView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
         .presentationDetents([.large])
+    }
+}
+
+// MARK: - First-run onboarding (interests, location, communities)
+
+enum Interest: String, CaseIterable, Identifiable {
+    case nature = "Clean-ups & nature", sport = "Running & sport", cycling = "Cycling"
+    case garden = "Gardening", repair = "Repair & upcycling", social = "Neighbors & games"
+    var id: String { rawValue }
+    var symbol: String {
+        switch self {
+        case .nature: return "trash.fill"
+        case .sport: return "figure.run"
+        case .cycling: return "bicycle"
+        case .garden: return "leaf.fill"
+        case .repair: return "wrench.and.screwdriver.fill"
+        case .social: return "person.3.fill"
+        }
+    }
+    /// Matched against community names and descriptions.
+    var keywords: [String] {
+        switch self {
+        case .nature: return ["plastic", "clean", "litter", "tree", "nature"]
+        case .sport: return ["run", "sport", "fitness"]
+        case .cycling: return ["bike", "cycl"]
+        case .garden: return ["garden", "plant"]
+        case .repair: return ["repair", "upcycl", "fix"]
+        case .social: return ["game", "social", "neighbo"]
+        }
+    }
+}
+
+struct OnboardingView: View {
+    @Environment(Store.self) private var store
+    @State private var step = 0
+    @State private var interests: Set<Interest> = []
+    @State private var location = LocationProvider()
+    @State private var asked = false
+    @State private var cityID: String?
+    @State private var userCoord: CLLocationCoordinate2D?
+    @State private var picked: Set<String> = []
+    @State private var camera: MapCameraPosition = .region(OnboardingView.overview)
+
+    private let steps = 3
+    /// All the cities around Munich, shown until a city is chosen.
+    private static let overview = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 48.20, longitude: 11.58),
+                                                     span: MKCoordinateSpan(latitudeDelta: 0.55, longitudeDelta: 0.75))
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            ZStack {
+                switch step {
+                case 0: interestsStep
+                case 1: locationStep
+                default: communitiesStep
+                }
+            }
+            .id(step)
+            .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
+                                    removal: .move(edge: .leading).combined(with: .opacity)))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(Palette.cream.ignoresSafeArea())
+        #if DEBUG
+        .task {
+            // `-onboardingStep 1 -onboardingCity munich` jumps to a screen (simulator checks)
+            let d = UserDefaults.standard
+            if let c = d.string(forKey: "onboardingCity"), !c.isEmpty { cityID = c; zoom(to: c) }
+            if d.object(forKey: "onboardingStep") != nil { step = d.integer(forKey: "onboardingStep") }
+        }
+        #endif
+        .onChange(of: cityID) { zoom(to: cityID) }
+        .onChange(of: location.coordinate?.latitude) {
+            guard let c = location.coordinate else { return }
+            userCoord = c
+            cityID = nearestCity(to: c)?.id
+        }
+    }
+
+    // MARK: Chrome
+
+    private var header: some View {
+        HStack(spacing: 14) {
+            Button { go(step - 1) } label: {
+                Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.ink)
+                    .frame(width: 36, height: 36)
+            }
+            .opacity(step == 0 ? 0 : 1).disabled(step == 0)
+            HStack(spacing: 6) {
+                ForEach(0..<steps, id: \.self) { i in
+                    Capsule().fill(i <= step ? Palette.primary : Palette.sand).frame(height: 5)
+                }
+            }
+            Color.clear.frame(width: 36, height: 36)
+        }
+        .padding(.horizontal, 16).padding(.top, 8)
+        .animation(.snappy, value: step)
+    }
+
+    private func page<C: View>(title: String, subtitle: String, button: String, enabled: Bool = true,
+                               action: @escaping () -> Void, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(title).font(.app(30, .heavy)).tracking(-0.6).foregroundStyle(Palette.ink)
+                        Text(subtitle).font(.app(16)).foregroundStyle(Palette.muted)
+                    }
+                    content()
+                }
+                .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 20)
+            }
+            PrimaryButton(title: button, tint: enabled ? Palette.primary : Palette.muted.opacity(0.5), action: action)
+                .disabled(!enabled)
+                .padding(.horizontal, 20).padding(.vertical, 12)
+        }
+    }
+
+    private func go(_ to: Int) {
+        withAnimation(.snappy(duration: 0.3)) { step = max(0, min(steps - 1, to)) }
+    }
+
+    // MARK: 1 · Interests
+
+    private var interestsStep: some View {
+        page(title: "What are you into?", subtitle: "Pick a few. We'll find communities and events that fit.",
+             button: interests.isEmpty ? "Skip for now" : "Continue", action: { go(1) }) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(Interest.allCases) { i in
+                    let on = interests.contains(i)
+                    Button {
+                        withAnimation(.snappy(duration: 0.2)) { if on { interests.remove(i) } else { interests.insert(i) } }
+                    } label: {
+                        VStack(spacing: 10) {
+                            Image(systemName: i.symbol).font(.system(size: 26)).frame(height: 30)
+                                .foregroundStyle(on ? Palette.primary : Palette.ink)
+                            Text(i.rawValue).font(.app(14, .semibold)).foregroundStyle(Palette.ink)
+                                .multilineTextAlignment(.center).lineLimit(2, reservesSpace: true)
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 18).padding(.horizontal, 8)
+                        .background(on ? Palette.primary.opacity(0.1) : Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(on ? Palette.primary : Palette.line, lineWidth: on ? 2 : 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    // MARK: 2 · Location
+
+    private var cities: [Community] { store.communities.filter { $0.kind == .city } }
+
+    private var locationStep: some View {
+        page(title: "Where are you based?", subtitle: "We use your location only to show communities and events nearby.",
+             button: "Continue", enabled: cityID != nil, action: { prepareSuggestions(); go(2) }) {
+            VStack(alignment: .leading, spacing: 18) {
+                Button { asked = true; location.start() } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "location.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Palette.primary)
+                            .frame(width: 44, height: 44).background(Palette.primary.opacity(0.12), in: Circle())
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(userCoord == nil ? "Use my current location" : "Location found").font(.app(16, .bold)).foregroundStyle(Palette.ink)
+                            Text(locationHint).font(.app(13)).foregroundStyle(Palette.muted)
+                        }
+                        Spacer()
+                        if userCoord != nil { Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.primary) }
+                    }
+                    .padding(14).card()
+                }
+                .buttonStyle(.plain)
+
+                cityMap
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Or pick your city").font(.app(13, .bold)).foregroundStyle(Palette.muted)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(cities) { c in
+                                CategoryChip(title: c.name, symbol: "building.2.fill", tint: Palette.primary, selected: cityID == c.id) {
+                                    cityID = c.id; userCoord = nil
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 20)
+                    }
+                    .padding(.horizontal, -20)
+                }
+            }
+        }
+    }
+
+    /// Same look as the map in "Find communities": city outlines, the chosen one highlighted and labelled.
+    private var cityMap: some View {
+        Map(position: $camera, interactionModes: [.pan, .zoom]) {
+            UserAnnotation()
+            ForEach(cities) { c in
+                if let pts = CityBoundaries.all[c.id] {
+                    let on = c.id == cityID
+                    MapPolygon(coordinates: pts)
+                        .foregroundStyle(Palette.primary.opacity(on ? 0.25 : 0.07))
+                        .stroke(Palette.primary.opacity(on ? 1 : 0.5), lineWidth: on ? 3.5 : 1.5)
+                }
+            }
+            ForEach(cities.filter { $0.id == cityID }) { c in
+                Annotation("", coordinate: labelPosition(c), anchor: .center) {
+                    Text(c.name).font(.app(12, .bold)).foregroundStyle(Palette.primary)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(.white.opacity(0.92), in: Capsule())
+                        .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
+                }
+            }
+        }
+        .frame(height: 260)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Palette.line, lineWidth: 1))
+    }
+
+    private func labelPosition(_ c: Community) -> CLLocationCoordinate2D {
+        guard let pts = CityBoundaries.all[c.id], !pts.isEmpty else { return CLLocationCoordinate2D(latitude: c.latitude, longitude: c.longitude) }
+        return CLLocationCoordinate2D(latitude: pts.map(\.latitude).reduce(0, +) / Double(pts.count),
+                                      longitude: pts.map(\.longitude).reduce(0, +) / Double(pts.count))
+    }
+
+    private func zoom(to id: String?) {
+        guard let id, let c = cities.first(where: { $0.id == id }) else { return }
+        let region: MKCoordinateRegion
+        if let pts = CityBoundaries.all[id], !pts.isEmpty {
+            let lats = pts.map(\.latitude), lons = pts.map(\.longitude)
+            region = MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: (lats.min()! + lats.max()!) / 2, longitude: (lons.min()! + lons.max()!) / 2),
+                span: MKCoordinateSpan(latitudeDelta: (lats.max()! - lats.min()!) * 1.08, longitudeDelta: (lons.max()! - lons.min()!) * 1.08))
+        } else {
+            region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: c.latitude, longitude: c.longitude),
+                                        span: MKCoordinateSpan(latitudeDelta: 0.1, longitudeDelta: 0.1))
+        }
+        withAnimation(.easeInOut(duration: 0.6)) { camera = .region(region) }
+    }
+
+    private var locationHint: String {
+        if let city = cityID.flatMap({ id in cities.first { $0.id == id } }), userCoord != nil { return "Closest city: \(city.name)" }
+        return asked ? "Waiting for your location …" : "Nothing is shared with other people."
+    }
+
+    // MARK: 3 · Communities
+
+    private var communitiesStep: some View {
+        let list = suggestions
+        return page(title: "Your communities", subtitle: "A good start, picked for you. Change anything you like.",
+                    button: picked.isEmpty ? "Pick at least one" : "Join \(picked.count) and start",
+                    enabled: !picked.isEmpty, action: finish) {
+            VStack(spacing: 10) {
+                ForEach(list) { c in
+                    let on = picked.contains(c.id)
+                    Button {
+                        withAnimation(.snappy(duration: 0.2)) { if on { picked.remove(c.id) } else { picked.insert(c.id) } }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: c.symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                                .frame(width: 44, height: 44).background(c.tint.gradient, in: Circle())
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(c.name).font(.app(16, .bold)).foregroundStyle(Palette.ink).lineLimit(1)
+                                Text("\(c.kind.rawValue) · \(c.members) members").font(.app(13)).foregroundStyle(Palette.muted)
+                            }
+                            Spacer()
+                            Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 22))
+                                .foregroundStyle(on ? Palette.primary : Palette.line)
+                        }
+                        .padding(12).card()
+                        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(on ? Palette.primary : .clear, lineWidth: 2))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    // MARK: Suggestions
+
+    private var center: CLLocationCoordinate2D {
+        if let userCoord { return userCoord }
+        if let c = cityID.flatMap({ id in cities.first { $0.id == id } }) { return CLLocationCoordinate2D(latitude: c.latitude, longitude: c.longitude) }
+        return LocationProvider.fallback
+    }
+
+    private func km(_ c: Community, from o: CLLocationCoordinate2D) -> Double {
+        CLLocation(latitude: c.latitude, longitude: c.longitude).distance(from: CLLocation(latitude: o.latitude, longitude: o.longitude)) / 1000
+    }
+
+    private func nearestCity(to o: CLLocationCoordinate2D) -> Community? {
+        // far from every city (e.g. the simulator's default location): fall back to Munich so the app is never empty
+        let best = cities.min { km($0, from: o) < km($1, from: o) }
+        if let best, km(best, from: o) < 80 { return best }
+        return cities.first { $0.id == "munich" } ?? cities.first
+    }
+
+    /// The city, the closest neighborhoods and interest communities that match what the user picked.
+    private var suggestions: [Community] {
+        let o = center
+        var out: [Community] = []
+        if let id = cityID, let city = cities.first(where: { $0.id == id }) { out.append(city) }
+        out += store.communities.filter { $0.kind == .neighborhood }.sorted { km($0, from: o) < km($1, from: o) }
+            .filter { km($0, from: o) < 15 }.prefix(2)
+        let words = interests.flatMap(\.keywords)
+        let matching = store.communities.filter { c in
+            c.kind == .interest && (words.isEmpty || words.contains { (c.name + " " + c.details).lowercased().contains($0) })
+        }
+        out += matching.prefix(4)
+        var seen = Set<String>()
+        return out.filter { seen.insert($0.id).inserted }
+    }
+
+    private func prepareSuggestions() { picked = Set(suggestions.map(\.id)) }
+
+    private func finish() {
+        let o = center
+        store.finishOnboarding(joining: suggestions.map(\.id).filter { picked.contains($0) }, origin: (lat: o.latitude, lon: o.longitude),
+                               interests: Interest.allCases.filter { interests.contains($0) }.map(\.rawValue))
     }
 }
