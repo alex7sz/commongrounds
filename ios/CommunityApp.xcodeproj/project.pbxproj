@@ -37,7 +37,7 @@
 		2FCBA66435649E5916C06A3D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		32FB3C6E38542308D16C88EF /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		3D0191FB0DE65A1EC80A243B /* ChatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatsView.swift; sourceTree = "<group>"; };
-		4B80F98EC566247C8AFDF57F /* CommunityApp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CommunityApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4B80F98EC566247C8AFDF57F /* CommunityApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CommunityApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		69CB009FB9FF5DD9FD4D4C86 /* CommunityApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CommunityApp.entitlements; sourceTree = "<group>"; };
 		6DA427A51F6CAECA7B110A8F /* AuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthStore.swift; sourceTree = "<group>"; };
 		72ECD6FBAC04C99AA3D43678 /* NewsfeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewsfeedView.swift; sourceTree = "<group>"; };
@@ -220,9 +220,6 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					CB2A3DE24C075C671227D7D9 = {
-						DevelopmentTeam = "";
-					};
-					D5EE3EB2FB4335BD30711060 = {
 						DevelopmentTeam = "";
 					};
 				};
@@ -445,12 +442,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = CommunityApp/CommunityApp.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = P5347KJ3BF;
 				INFOPLIST_FILE = CommunityApp/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = juliashackatumap;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.communityapp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.szuminska.julias;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -462,12 +461,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = CommunityApp/CommunityApp.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = P5347KJ3BF;
 				INFOPLIST_FILE = CommunityApp/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = juliashackatumap;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.communityapp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.szuminska.julias;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
