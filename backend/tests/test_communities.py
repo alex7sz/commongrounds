@@ -93,6 +93,13 @@ def test_create_rejects_invalid_input_with_422(client, auth):
         assert client.post("/communities", json=body, headers=headers).status_code == 422
 
 
+@pytest.mark.parametrize("radius_m", [100_001, 2_147_483_648])
+def test_create_rejects_huge_radius_with_422(client, auth, radius_m):
+    _, headers = auth
+    body = {"name": "x", "lat": 0, "lon": 0, "radius_m": radius_m}
+    assert client.post("/communities", json=body, headers=headers).status_code == 422
+
+
 def test_join_twice_is_idempotent(client, db, auth):
     _, headers = auth
     _, other_headers = _make_user(db, "Bob")

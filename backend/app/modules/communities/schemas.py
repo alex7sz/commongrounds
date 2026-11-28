@@ -9,7 +9,7 @@ class CommunityCreate(BaseModel):
     description: str | None = None
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
-    radius_m: int = Field(gt=0)
+    radius_m: int = Field(gt=0, le=100_000)
 
 
 class CommunityOut(BaseModel):
