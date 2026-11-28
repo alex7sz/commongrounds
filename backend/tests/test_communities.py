@@ -129,8 +129,9 @@ def test_leave_when_not_member_is_204(client, db, auth):
     _, other_headers = _make_user(db, "Bob")
     community = _create(client, headers, "Munich", MUNICH)
     assert client.post(f"/communities/{community['id']}/leave", headers=other_headers).status_code == 204
-    assert client.post(f"/communities/{community['id']}/leave", headers=headers).status_code == 204
-    assert _member_ids(db, community["id"]) == []
+    # the only admin may not leave (see test_community_admin.py); they delete the community instead
+    assert client.post(f"/communities/{community['id']}/leave", headers=headers).status_code == 409
+    assert len(_member_ids(db, community["id"])) == 1
 
 
 def test_join_unknown_community_404(client, auth):

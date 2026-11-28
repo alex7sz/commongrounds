@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreLocation
 
 // Live mode of the Store: loads everything from the backend and sends the user's actions to it.
 // The views only talk to the Store, so they work the same in live mode (signed in with Apple or dev login)
@@ -81,7 +82,7 @@ extension Store {
     }
 
     /// Runs a backend call, shows `success` as a toast, then reloads. Errors become toasts; 401 signs out.
-    func perform(_ success: String? = nil, refreshAfter: Bool = true,
+    func perform(_ success: String? = nil, refreshAfter: Bool = true, refreshOnError: Bool = false,
                  _ op: @escaping @MainActor (APIClient) async throws -> Void) {
         guard let api else { return }
         Task {
@@ -91,6 +92,8 @@ extension Store {
                 if refreshAfter { await refresh() }
             } catch {
                 handle(error)
+                // After an optimistic change: load the real state again so the screen shows what the server has.
+                if refreshOnError { await refresh() }
             }
         }
     }
@@ -111,6 +114,8 @@ extension Store {
 
     func refresh() async {
         guard let api else { return }
+        refreshSeq += 1
+        let seq = refreshSeq
         let origin = AppConfig.defaultLocation
         do {
             async let meCall: APIUser = api.request("/me")
@@ -122,7 +127,8 @@ extension Store {
             async let tagsCall: [APIImpactTag] = api.request("/impact-tags")
             let (me, mine, nearby, posts, chatList, tags) =
                 try await (meCall, mineCall, nearbyCall, postsCall, chatsCall, tagsCall)
-            guard isLive else { return }
+            guard isLive, seq > appliedRefreshSeq else { return }
+            appliedRefreshSeq = seq
             apply(me: me, mine: mine, nearby: nearby, posts: posts, chats: chatList, tags: tags)
         } catch {
             handle(error)
@@ -149,7 +155,14 @@ extension Store {
             mapped.append(community(from: c))
         }
         communities = mapped
+        boundaries = Dictionary((nearby + mine).compactMap { c in
+            c.boundary.map { (c.slug ?? c.id, $0.coordinates) }
+        }.filter { !$0.1.isEmpty }, uniquingKeysWith: { a, _ in a })
         joined = mine.map { $0.slug ?? $0.id }
+        // A join or leave that the server hasn't confirmed yet wins over what this (possibly older) answer says.
+        for (id, wantsToBeMember) in pendingMembership {
+            if wantsToBeMember { if !joined.contains(id) { joined.append(id) } } else { joined.removeAll { $0 == id } }
+        }
         selected = selected.intersection(Set(joined))
         impactTags = tags.map { ImpactMetric(slug: $0.slug, name: $0.name, unit: $0.unit) }
 
@@ -185,7 +198,8 @@ extension Store {
                          tint: mock?.tint ?? Palette.avatarTints[Store.tintIndex(c.id) % Palette.avatarTints.count],
                          details: c.description ?? "", members: c.memberCount, latitude: c.lat, longitude: c.lon,
                          radiusMeters: Double(c.radiusM), distanceKm: c.distanceKm ?? previous?.distanceKm ?? 0,
-                         impact: Store.impactLabel(events: c.postedEventCount, c.impact))
+                         impact: Store.impactLabel(events: c.postedEventCount, c.impact),
+                         isAdmin: c.role == "admin", isSeeded: c.slug != nil)
     }
 
     private func event(from p: APIPost, communityID: String) -> Event {
@@ -359,4 +373,13 @@ extension ISO8601DateFormatter {
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return f
     }()
+}
+
+extension GeoJSONShape {
+    init(coordinates rings: [[CLLocationCoordinate2D]]) {
+        self.init(rings: rings.map { $0.map { [$0.longitude, $0.latitude] } })
+    }
+    var coordinates: [[CLLocationCoordinate2D]] {
+        rings.map { $0.compactMap { $0.count >= 2 ? CLLocationCoordinate2D(latitude: $0[1], longitude: $0[0]) : nil } }
+    }
 }

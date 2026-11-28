@@ -15,7 +15,7 @@ struct User: Identifiable, Hashable {
 }
 
 enum CommunityKind: String, CaseIterable, Identifiable {
-    case city = "City", neighborhood = "Neighborhood", interest = "Interest"
+    case city = "City", neighborhood = "Neighborhood", interest = "Other"
     var id: String { rawValue }
 }
 
@@ -36,6 +36,10 @@ struct Community: Identifiable, Hashable {
     var radiusMeters: Double
     var distanceKm: Double
     var impact: String
+    /// I am an admin of this community (can edit, manage members, delete).
+    var isAdmin = false
+    /// A seeded demo community: its location is fixed and it can't be deleted.
+    var isSeeded = false
 }
 
 enum EventType: String, CaseIterable, Identifiable {

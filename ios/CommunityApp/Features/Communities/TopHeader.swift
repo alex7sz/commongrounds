@@ -63,6 +63,7 @@ struct TopHeader: View {
                     .frame(width: 36, height: 36).background(Palette.sand, in: Circle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Find communities")
             .padding(.leading, 8).padding(.trailing, 16)
             .background(Palette.surface)
             .overlay(alignment: .leading) {

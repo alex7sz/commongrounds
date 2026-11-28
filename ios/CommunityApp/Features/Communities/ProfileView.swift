@@ -7,6 +7,7 @@ struct ProfileView: View {
     @Environment(Store.self) private var store
     @Environment(AuthStore.self) private var auth
     @Environment(\.dismiss) private var dismiss
+    @State private var managing: Community?
 
     private var eventsJoined: Int { store.events.filter { $0.attendeeIDs.contains(store.meID) }.count }
     private var helped: Int { store.skills.filter { $0.helperIDs.contains(store.meID) }.count }
@@ -46,6 +47,10 @@ struct ProfileView: View {
                                     Text("\(c.members.formatted()) members").font(.app(12)).foregroundStyle(Palette.muted)
                                 }
                                 Spacer()
+                                if c.isAdmin {
+                                    Button("Manage") { managing = c }
+                                        .font(.app(13, .semibold)).foregroundStyle(Palette.primary).padding(.trailing, 6)
+                                }
                                 Button("Leave") { store.toggleCommunity(c.id) }
                                     .font(.app(13, .semibold)).foregroundStyle(Palette.terracotta)
                             }
@@ -60,6 +65,7 @@ struct ProfileView: View {
             .background(Palette.cream)
             .navigationTitle("Profile").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .sheet(item: $managing) { ManageCommunityView(communityID: $0.id) }
         }
     }
 

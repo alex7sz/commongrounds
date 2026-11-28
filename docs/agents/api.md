@@ -10,11 +10,16 @@ JSON is snake_case; ids are UUIDs; times are ISO 8601 with time zone. Errors: `{
 | `POST /auth/apple` `{identity_token, name?}` | Sign in with Apple → `{access_token, user_id}` |
 | `POST /auth/dev` `{name}` | Dev login (only `DEV_LOGIN=1`, else 404); one user per name |
 | `GET /me` | `{id, name, created_at}` |
-| `POST /communities` `{name, description?, kind, lat, lon, radius_m}` | Create; creator becomes admin; community chat created |
+| `POST /communities` `{name, description?, kind, lat, lon, radius_m, boundary?}` | Create; creator becomes admin; community chat created. `boundary` = GeoJSON Polygon/MultiPolygon (≤ 5000 points). 409 if the same community already exists (same type + name within 25 km, or city/neighborhood center within 500 m) |
+| `PATCH /communities/{id}` `{name?, description?, lat?+lon?, radius_m?, boundary?}` | Admin only (403). Omitted = unchanged, `boundary: null` clears. Seeded communities (`slug`) refuse location fields (403) |
+| `DELETE /communities/{id}` | Admin only; 403 for seeded communities; cascades members, chat, posts |
+| `GET /communities/{id}/members` | Members only: `[{user_id, name, role, joined_at}]`, admins first |
+| `PATCH /communities/{id}/members/{user_id}` `{role}` | Admin only; 409 when it would leave no admin |
+| `DELETE /communities/{id}/members/{user_id}` | Admin only; 409 for the last admin |
 | `GET /me/communities` | Communities I am a member of |
 | `GET /communities/nearby?lat&lon&max_km=25` | Nearest first, with `distance_km` |
 | `GET /communities/{id}` | One community |
-| `POST /communities/{id}/join`, `/leave` | 204 |
+| `POST /communities/{id}/join`, `/leave` | 204; leave is 409 for the only admin |
 | `POST /communities/{id}/events` `{kind, name, description?, starts_at?, place?, lat?, lon?, type?, capacity?}` | Create a post (members only); organizer = me; group chat created |
 | `GET /communities/{id}/events?kind=` | Posts of one community |
 | `GET /events?kind=&lat=&lon=` | Posts in all my communities; lat/lon add `distance_km` |
@@ -37,14 +42,14 @@ place, lat, lon, type, status, capacity, created_at, organizer_id, participants[
 participant_count, chat_id, distance_km, posted_at, caption, story, impacts[{slug,name,unit,amount}],
 reactions{party: n,...}, my_reactions[]`.
 
-Community response: `id, name, description, kind, slug, lat, lon, radius_m, created_at, member_count,
+Community response: `id, name, description, kind, slug, lat, lon, radius_m, boundary, created_at, member_count,
 is_member, role, chat_id, posted_event_count, impact[{slug,name,unit,amount}]` (+ `distance_km` nearby).
 
-## Tables (after V4)
+## Tables (after V5)
 | Table | Key columns / rules |
 |---|---|
 | `users` | `apple_sub` unique (`dev:<name>` for dev logins, `seed-user-N` for seed users), `name` |
-| `communities` | `location` geography point + `radius_m` (≤ 100 km), `kind` city/neighborhood/interest, `slug` unique nullable |
+| `communities` | `location` geography point + `radius_m` (≤ 100 km), `boundary` jsonb GeoJSON outline (nullable), `kind` city/neighborhood/interest, `slug` unique nullable |
 | `memberships` | (community, user), `role` member/admin |
 | `events` | all posts: `kind` event/need/offer, `status` (per kind, DB-checked), `type`, `place`, `location`, `starts_at`, `capacity`, `posted_at`/`caption`/`story` (only when kind=event and took_place) |
 | `event_participants` | (event, user), `role` organizer/participant, `status` pending/accepted |

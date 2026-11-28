@@ -1,5 +1,6 @@
 import SwiftUI
 import Observation
+import CoreLocation
 
 @MainActor
 @Observable
@@ -17,6 +18,8 @@ final class Store {
     var meID = "me"
     var users = MockData.users
     var communities = MockData.communities
+    /// Outlines of communities created in the app (exterior rings), by community id. Seeded ones live in Mock/*Boundaries.swift.
+    var boundaries: [String: [[CLLocationCoordinate2D]]] = [:]
     var joined: [String] = ["munich", "freimann", "running"]
     /// Explicitly picked communities. Empty = no filter = everything.
     var selected: Set<String> = []
@@ -25,6 +28,8 @@ final class Store {
     var resources = MockData.resources
     var chats = MockData.chats
     var impactTags = ImpactMetric.defaults
+    /// Set when leaving a community was refused because I am its only admin; the finder explains what to do.
+    var leaveBlockedID: String?
 
     // Live mode (Core/Backend.swift). nil api = mock mode with MockData.
     @ObservationIgnored var api: APIClient?
@@ -34,6 +39,12 @@ final class Store {
     @ObservationIgnored var loadedChats: Set<String> = []
     @ObservationIgnored var seenMessageIDs: Set<String> = []
     @ObservationIgnored var lastMessageAt: [String: Date] = [:]
+    /// Joins and leaves the user just tapped (local community id -> wants to be a member), kept until the
+    /// server has caught up, so a refresh that was already running can't flip the row back.
+    @ObservationIgnored var pendingMembership: [String: Bool] = [:]
+    /// Numbers the refreshes; an older one that finishes late is dropped instead of overwriting a newer state.
+    @ObservationIgnored var refreshSeq = 0
+    @ObservationIgnored var appliedRefreshSeq = 0
     @ObservationIgnored var refreshTask: Task<Void, Never>?
     @ObservationIgnored var pollTask: Task<Void, Never>?
 
@@ -81,14 +92,32 @@ final class Store {
     // MARK: Communities
     func isJoined(_ id: String) -> Bool { joined.contains(id) }
     func toggleCommunity(_ id: String) {
-        if isLive {
+        if let api {
             let name = community(id)?.name ?? "community"
             let server = serverID(community: id)
-            if isJoined(id) {
-                selected.remove(id)
-                perform("You left \(name)") { try await $0.send("/communities/\(server)/leave") }
-            } else {
-                perform("Joined \(name)") { try await $0.send("/communities/\(server)/join") }
+            // The list changes right away and stays that way until the server confirms. If it refuses
+            // (e.g. the only admin can't leave), the real state is loaded again and the row snaps back.
+            let wantsToBeMember = !isJoined(id)
+            // An admin leaving may be refused (the only admin can't), so the row waits for the server instead of moving.
+            let optimistic = wantsToBeMember || community(id)?.isAdmin != true
+            if optimistic {
+                pendingMembership[id] = wantsToBeMember
+                if wantsToBeMember { joined.append(id) } else { selected.remove(id); joined.removeAll { $0 == id } }
+            }
+            Task {
+                do {
+                    try await api.send("/communities/\(server)/\(wantsToBeMember ? "join" : "leave")")
+                    show(wantsToBeMember ? "Joined \(name)" : "You left \(name)")
+                } catch {
+                    if pendingMembership[id] == wantsToBeMember { pendingMembership[id] = nil }
+                    if !wantsToBeMember, case .http(let status, _)? = error as? APIError, status == 409 {
+                        leaveBlockedID = id
+                    } else {
+                        handle(error)
+                    }
+                }
+                await refresh()   // started after the change, so it shows the real state
+                if pendingMembership[id] == wantsToBeMember { pendingMembership[id] = nil }
             }
             return
         }
@@ -101,25 +130,6 @@ final class Store {
             show("Joined \(community(id)?.name ?? "community")")
         }
     }
-    func createCommunity(name: String, kind: CommunityKind, details: String, radiusKm: Double) {
-        if isLive {
-            // TODO(location): the app has no "pick a center" step yet; new communities sit at the default location.
-            let origin = AppConfig.defaultLocation
-            let body = CommunityCreateBody(name: name, description: details.isEmpty ? nil : details, kind: kind.apiValue,
-                                           lat: origin.lat, lon: origin.lon, radiusM: Int(radiusKm * 1000))
-            perform("\(name) created") { let _: APICommunity = try await $0.request("/communities", method: "POST", body: body) }
-            return
-        }
-        let id = "c-" + UUID().uuidString.prefix(6)
-        let symbol = kind == .city ? "building.2.fill" : kind == .neighborhood ? "house.fill" : "person.2.fill"
-        let tint = Palette.avatarTints.randomElement()!
-        communities.append(Community(id: id, name: name, kind: kind, symbol: symbol, tint: tint, details: details,
-                                     members: 1, latitude: 48.17, longitude: 11.59, radiusMeters: radiusKm * 1000,
-                                     distanceKm: 0.2, impact: "Just started 🌱"))
-        joined.append(id)
-        show("\(name) created")
-    }
-
     // MARK: Events
     var upcomingEvents: [Event] {
         events.filter { $0.status == .upcoming && active.contains($0.communityID) }.sorted { $0.date < $1.date }

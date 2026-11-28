@@ -55,10 +55,20 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.szuminska.commonground.tests
         GENERATE_INFOPLIST_FILE: YES
+  CommunityAppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [CommunityAppUITests]
+    dependencies:
+      - target: CommunityApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.szuminska.commonground.uitests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   CommunityApp:
     build:
       targets:
         CommunityApp: all
     test:
-      targets: [CommunityAppTests]
+      targets: [CommunityAppTests, CommunityAppUITests]
