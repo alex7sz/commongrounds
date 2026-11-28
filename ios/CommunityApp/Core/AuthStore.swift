@@ -1,0 +1,91 @@
+import Foundation
+import Observation
+import Security
+
+/// Seam so tests can avoid the real Keychain.
+protocol TokenStorage {
+    func load() -> String?
+    func save(_ token: String)
+    func clear()
+}
+
+struct KeychainTokenStorage: TokenStorage {
+    private let service = "com.example.communityapp.auth"
+    private let account = "access_token"
+
+    private var baseQuery: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: account]
+    }
+
+    func load() -> String? {
+        var query = baseQuery
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    func save(_ token: String) {
+        clear()
+        var query = baseQuery
+        query[kSecValueData as String] = Data(token.utf8)
+        query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(query as CFDictionary, nil)
+    }
+
+    func clear() {
+        SecItemDelete(baseQuery as CFDictionary)
+    }
+}
+
+private struct AppleSignInRequest: Encodable {
+    let identityToken: String
+    let name: String?
+}
+
+private struct AuthResponse: Decodable {
+    let accessToken: String
+    let userId: String
+}
+
+@Observable
+final class AuthStore {
+    private(set) var accessToken: String?
+    var isLoggedIn: Bool { accessToken != nil }
+
+    @ObservationIgnored private let storage: TokenStorage
+    @ObservationIgnored private let baseURL: URL
+    @ObservationIgnored private let session: URLSession
+
+    init(baseURL: URL = AppConfig.baseURL,
+         storage: TokenStorage = KeychainTokenStorage(),
+         session: URLSession = .shared) {
+        self.baseURL = baseURL
+        self.storage = storage
+        self.session = session
+        self.accessToken = storage.load()
+    }
+
+    /// Authenticated API client; reads the current token on every request.
+    var api: APIClient {
+        APIClient(baseURL: baseURL, tokenProvider: { [weak self] in self?.accessToken }, session: session)
+    }
+
+    func signIn(identityToken: String, name: String?) async throws {
+        let unauthenticated = APIClient(baseURL: baseURL, tokenProvider: { nil }, session: session)
+        let response: AuthResponse = try await unauthenticated.request(
+            "/auth/apple", method: "POST",
+            body: AppleSignInRequest(identityToken: identityToken, name: name))
+        storage.save(response.accessToken)
+        accessToken = response.accessToken
+    }
+
+    func signOut() {
+        storage.clear()
+        accessToken = nil
+    }
+}

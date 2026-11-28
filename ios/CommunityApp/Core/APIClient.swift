@@ -1,0 +1,85 @@
+import Foundation
+
+enum APIError: Error {
+    case invalidResponse
+    case http(status: Int, body: Data)
+}
+
+/// Empty payload for endpoints that return 204 No Content.
+struct EmptyResponse: Decodable {}
+
+struct APIClient {
+    let baseURL: URL
+    let tokenProvider: () -> String?
+    let session: URLSession
+
+    init(baseURL: URL, tokenProvider: @escaping () -> String?, session: URLSession = .shared) {
+        self.baseURL = baseURL
+        self.tokenProvider = tokenProvider
+        self.session = session
+    }
+
+    private static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        d.dateDecodingStrategy = .iso8601WithFractionalFallback
+        return d
+    }()
+
+    private static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.keyEncodingStrategy = .convertToSnakeCase
+        return e
+    }()
+
+    /// `path` may include a query string, e.g. "/communities/nearby?lat=1&lon=2".
+    func request<T: Decodable>(_ path: String, method: String = "GET", body: Encodable? = nil) async throws -> T {
+        guard let url = URL(string: baseURL.absoluteString + path) else { throw URLError(.badURL) }
+        var req = URLRequest(url: url)
+        req.httpMethod = method
+        if let token = tokenProvider() {
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        if let body {
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try Self.encoder.encode(AnyEncodable(body))
+        }
+        let (data, response) = try await session.data(for: req)
+        guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            throw APIError.http(status: http.statusCode, body: data)
+        }
+        if data.isEmpty, T.self == EmptyResponse.self {
+            return EmptyResponse() as! T
+        }
+        return try Self.decoder.decode(T.self, from: data)
+    }
+}
+
+private struct AnyEncodable: Encodable {
+    let value: Encodable
+    init(_ value: Encodable) { self.value = value }
+    func encode(to encoder: Encoder) throws { try value.encode(to: encoder) }
+}
+
+private extension JSONDecoder.DateDecodingStrategy {
+    static var iso8601WithFractionalFallback: JSONDecoder.DateDecodingStrategy {
+        .custom { decoder in
+            let s = try decoder.singleValueContainer().decode(String.self)
+            let f = ISO8601DateFormatter()
+            f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let d = f.date(from: s) { return d }
+            f.formatOptions = [.withInternetDateTime]
+            if let d = f.date(from: s) { return d }
+            // Backend may emit naive timestamps without a timezone.
+            let n = DateFormatter()
+            n.locale = Locale(identifier: "en_US_POSIX")
+            n.timeZone = TimeZone(identifier: "UTC")
+            for fmt in ["yyyy-MM-dd'T'HH:mm:ss.SSSSSS", "yyyy-MM-dd'T'HH:mm:ss"] {
+                n.dateFormat = fmt
+                if let d = n.date(from: s) { return d }
+            }
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Bad date \(s)"))
+        }
+    }
+}
