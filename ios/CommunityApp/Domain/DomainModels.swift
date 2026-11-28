@@ -118,29 +118,38 @@ struct Event: Identifiable, Hashable {
     var chatID: String
 }
 
+/// What a charity or neighbor is searching for (the "Wanted" tab).
 enum SkillCategory: String, CaseIterable, Identifiable {
-    case tech = "Tech", language = "Language", moving = "Moving", repair = "Repair", garden = "Garden", care = "Care", learning = "Learning"
+    case food = "Food", clothing = "Clothing", household = "Household", hygiene = "Hygiene", toys = "Toys", school = "School"
+    // skills and time, not things
+    case tutoring = "Tutoring", tech = "Tech help", repair = "Repair", care = "Company"
     var id: String { rawValue }
     var symbol: String {
         switch self {
+        case .food: return "carrot.fill"
+        case .clothing: return "tshirt.fill"
+        case .household: return "house.fill"
+        case .hygiene: return "drop.fill"
+        case .toys: return "teddybear.fill"
+        case .school: return "pencil.and.ruler.fill"
+        case .tutoring: return "graduationcap.fill"
         case .tech: return "laptopcomputer"
-        case .language: return "character.bubble.fill"
-        case .moving: return "shippingbox.fill"
         case .repair: return "wrench.and.screwdriver.fill"
-        case .garden: return "leaf.fill"
         case .care: return "heart.fill"
-        case .learning: return "book.fill"
         }
     }
     var tint: Color {
         switch self {
+        case .food: return Palette.moss
+        case .clothing: return Palette.plum
+        case .household: return Palette.sky
+        case .hygiene: return Palette.primary
+        case .toys: return Palette.sun
+        case .school: return Color(hex: 0x9A7BB0)
+        case .tutoring: return Color(hex: 0x6B7FA6)
         case .tech: return Palette.sky
-        case .language: return Palette.plum
-        case .moving: return Palette.terracotta
         case .repair: return Palette.sun
-        case .garden: return Palette.moss
         case .care: return Color(hex: 0xC9596B)
-        case .learning: return Palette.primary
         }
     }
 }
@@ -152,35 +161,34 @@ struct SkillRequest: Identifiable, Hashable {
     var category: SkillCategory
     var requesterID: String
     var communityID: String
-    var when: String
-    var helperIDs: [String]
-    var needed: Int
+    var when: String              // drop-off / needed-by, free text
+    var helperIDs: [String]       // helpers confirmed by the requester ("Help done"), this drives the counter
+    var needed: Int               // rough number of donors wanted
     var chatID: String
+    var pendingHelperIDs: [String] = []   // offered to help, chat open, not yet confirmed
+    var organization: String? = nil   // charity that is searching, if any
+    var place: String = ""            // where to drop things off
 }
 
+/// Same categories as the Wanted tab, so offers and requests can be matched one to one.
 enum ResourceCategory: String, CaseIterable, Identifiable {
-    case electronics = "Electronics", furniture = "Furniture", food = "Food", bikes = "Bikes", books = "Books", garden = "Garden", other = "Other"
+    case food = "Food", clothing = "Clothing", household = "Household", hygiene = "Hygiene", toys = "Toys", school = "School"
+    case tutoring = "Tutoring", tech = "Tech help", repair = "Repair", care = "Company"
     var id: String { rawValue }
-    var symbol: String {
-        switch self {
-        case .electronics: return "display"
-        case .furniture: return "chair.lounge.fill"
-        case .food: return "carrot.fill"
-        case .bikes: return "bicycle"
-        case .books: return "book.fill"
-        case .garden: return "leaf.fill"
-        case .other: return "shippingbox.fill"
-        }
-    }
+    private var wanted: SkillCategory { SkillCategory(rawValue: rawValue) ?? .food }
+    var symbol: String { wanted.symbol }
     var gradient: (Color, Color) {
         switch self {
-        case .electronics: return Palette.gradients[2]
-        case .furniture: return Palette.gradients[3]
         case .food: return Palette.gradients[1]
-        case .bikes: return Palette.gradients[5]
-        case .books: return Palette.gradients[0]
-        case .garden: return Palette.gradients[4]
-        case .other: return Palette.gradients[1]
+        case .clothing: return Palette.gradients[0]
+        case .household: return Palette.gradients[3]
+        case .hygiene: return Palette.gradients[2]
+        case .toys: return Palette.gradients[5]
+        case .school: return Palette.gradients[4]
+        case .tutoring: return Palette.gradients[2]
+        case .tech: return Palette.gradients[0]
+        case .repair: return Palette.gradients[1]
+        case .care: return Palette.gradients[3]
         }
     }
 }
@@ -199,7 +207,7 @@ struct ResourceItem: Identifiable, Hashable {
     var imageName: String? { UIImage(named: "res-" + id) != nil ? "res-" + id : nil }
 }
 
-enum ChatKind: String { case event = "Events", skill = "Help", resource = "Sharing", community = "Community", direct = "Direct" }
+enum ChatKind: String { case event = "Events", skill = "Wanted", resource = "Offered", community = "Community", direct = "Direct" }
 
 struct Message: Identifiable, Hashable {
     let id = UUID()
@@ -219,6 +227,8 @@ struct Chat: Identifiable, Hashable {
     var unread: Int = 0
     var symbol: String
     var tint: Color
+    var helpID: String? = nil     // wanted request this private chat belongs to
+    var helperID: String? = nil   // the helper in that chat
 }
 
 enum AppTab: Hashable { case feed, events, skills, resources, messages }

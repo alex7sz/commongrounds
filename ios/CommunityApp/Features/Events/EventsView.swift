@@ -27,6 +27,7 @@ struct EventsView: View {
     @State private var filter = EventFilter()
     @State private var sort: EventSort = .soonest
     @State private var showFilter = false
+    @State private var query = ""
     @State private var showCreate = false
 
     /// Pretend home location (Freimann) for the "Nearest" sort.
@@ -36,6 +37,7 @@ struct EventsView: View {
     private var events: [Event] {
         let now = Date(), cal = Calendar.current
         var list = store.events.filter { $0.status == .upcoming && store.active.contains($0.communityID) }
+        if !query.isEmpty { list = list.filter { $0.title.localizedCaseInsensitiveContains(query) || $0.place.localizedCaseInsensitiveContains(query) } }
         if !filter.types.isEmpty { list = list.filter { filter.types.contains($0.type) } }
         switch filter.when {
         case .any: break
@@ -76,55 +78,45 @@ struct EventsView: View {
             }
             .navigationDestination(for: String.self) { EventDetailView(eventID: $0) }
             .sheet(isPresented: $showCreate) { CreateEventView() }
-            .sheet(isPresented: $showFilter) { EventFilterSheet(filter: $filter, resultCount: events.count) }
+            .sheet(isPresented: $showFilter) { EventFilterSheet(filter: $filter, sort: $sort, resultCount: events.count) }
         }
     }
 
     private var controls: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 8) {
-                Menu {
-                    Picker("Sort by", selection: $sort) {
-                        ForEach(EventSort.allCases) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
-                    }
-                } label: {
-                    controlPill(symbol: "arrow.up.arrow.down", title: sort.rawValue, highlighted: sort != .soonest)
-                }
-                Button { showFilter = true } label: {
-                    controlPill(symbol: "slider.horizontal.3", title: filter.count > 0 ? "Filter · \(filter.count)" : "Filter", highlighted: filter.count > 0)
-                }
-                .buttonStyle(.plain)
-                Spacer()
-                Text("\(events.count) event\(events.count == 1 ? "" : "s")")
-                    .font(.app(13, .medium)).foregroundStyle(Palette.muted)
+            SearchFilterRow(placeholder: "Search events", query: $query) {
+                Button { showFilter = true } label: { FilterIcon(active: filter.count > 0 || sort != .soonest) }
+                    .buttonStyle(.plain)
             }
-            .padding(.horizontal, 16)
-
+            ActiveFilters(active: filter.count > 0 || sort != .soonest, onClear: { filter = EventFilter(); sort = .soonest }) {
+                if sort != .soonest { Pill(text: sort.rawValue, symbol: sort.symbol) }
+                if filter.when != .any { Pill(text: filter.when.rawValue, symbol: "clock") }
+                ForEach(EventType.allCases.filter { filter.types.contains($0) }) { Pill(text: $0.rawValue, symbol: $0.symbol, tint: $0.gradient.0) }
+                if filter.goingOnly { Pill(text: "Going", symbol: "checkmark.circle.fill") }
+                if filter.organizingOnly { Pill(text: "Organizing", symbol: "star.fill") }
+            }
         }
         .padding(.vertical, 12)
-    }
-
-    private func controlPill(symbol: String, title: String, highlighted: Bool) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
-            Text(title).font(.app(14, .semibold))
-        }
-        .foregroundStyle(highlighted ? Palette.cream : Palette.ink)
-        .padding(.horizontal, 14).padding(.vertical, 9)
-        .background(highlighted ? Palette.ink : Palette.surface, in: Capsule())
-        .overlay(Capsule().stroke(highlighted ? Color.clear : Palette.line, lineWidth: 1))
     }
 }
 
 struct EventFilterSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var filter: EventFilter
+    @Binding var sort: EventSort
     let resultCount: Int
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
+                    section("Sort by") {
+                        FlowChips {
+                            ForEach(EventSort.allCases) { o in
+                                FilterChip(title: o.rawValue, symbol: o.symbol, selected: sort == o) { sort = o }
+                            }
+                        }
+                    }
                     section("When") {
                         FlowChips {
                             ForEach(EventWhen.allCases) { w in
@@ -152,7 +144,7 @@ struct EventFilterSheet: View {
             .background(Palette.cream)
             .navigationTitle("Filter").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Reset") { filter = EventFilter() }.disabled(filter.count == 0) }
+                ToolbarItem(placement: .cancellationAction) { Button("Reset") { filter = EventFilter(); sort = .soonest }.disabled(filter.count == 0 && sort == .soonest) }
                 ToolbarItem(placement: .confirmationAction) { Button("Show \(resultCount)") { dismiss() }.fontWeight(.semibold) }
             }
         }

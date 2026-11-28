@@ -46,15 +46,7 @@ struct CommunityFinderView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 VStack(spacing: 12) {
-                    HStack {
-                        Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
-                        TextField("Search neighborhoods, clubs, interests", text: $query)
-                        if !query.isEmpty {
-                            Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted) }
-                                .buttonStyle(.plain)
-                        }
-                    }
-                    .fieldStyle()
+                    SearchBar(placeholder: "Search neighborhoods, clubs, interests", text: $query)
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack {

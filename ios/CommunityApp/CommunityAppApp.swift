@@ -50,6 +50,19 @@ struct RootView: View {
                 .allowsHitTesting(false)
             }
         }
+        .sheet(isPresented: Binding(get: { store.presentedChatID != nil }, set: { if !$0 { store.presentedChatID = nil; store.draftHelpSkillID = nil } })) {
+            if let id = store.presentedChatID {
+                NavigationStack {
+                    ChatView(chatID: id)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button { store.presentedChatID = nil; store.draftHelpSkillID = nil } label: { Image(systemName: "xmark").fontWeight(.semibold) }
+                            }
+                        }
+                }
+                .presentationDragIndicator(.visible)
+            }
+        }
         .animation(.spring(duration: 0.35), value: store.toast)
         .animation(.easeInOut(duration: 0.3), value: isSignedIn)
         #if DEBUG
@@ -78,8 +91,8 @@ struct AppTabBar: View {
     private let items: [(AppTab, String, String)] = [
         (.feed, "Feed", "house.fill"),
         (.events, "Events", "calendar"),
-        (.skills, "Help", "hand.raised.fill"),
-        (.resources, "Share", "arrow.2.squarepath"),
+        (.skills, "Wanted", "magnifyingglass"),
+        (.resources, "Offered", "gift.fill"),
         (.messages, "Chats", "bubble.left.and.bubble.right.fill"),
     ]
 

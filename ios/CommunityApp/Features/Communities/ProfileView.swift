@@ -23,8 +23,8 @@ struct ProfileView: View {
                     }
                     HStack(spacing: 10) {
                         stat("\(eventsJoined)", "events", "calendar", Palette.primary)
-                        stat("\(helped)", "helped", "hand.raised.fill", Palette.plum)
-                        stat("\(shared)", "shared", "arrow.2.squarepath", Palette.terracotta)
+                        stat("\(helped)", "helped", "magnifyingglass", Palette.plum)
+                        stat("\(shared)", "offered", "gift.fill", Palette.terracotta)
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text("YOUR IMPACT").font(.app(12, .bold)).foregroundStyle(Palette.muted)

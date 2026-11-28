@@ -229,3 +229,176 @@ struct CommunityAvatar: View {
         .clipShape(Circle())
     }
 }
+
+// MARK: - Search + filter (shared by all list screens)
+
+struct SearchBar: View {
+    let placeholder: String
+    @Binding var text: String
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
+            TextField(placeholder, text: $text).font(.app(15)).submitLabel(.search)
+            if !text.isEmpty {
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted) }
+                    .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 11)
+        .background(Palette.sand, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+/// Square slider button next to the search field. Turns green while a filter is active.
+struct FilterIcon: View {
+    let active: Bool
+    var body: some View {
+        Image(systemName: "slider.horizontal.3").font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(active ? Palette.onPrimary : Palette.ink)
+            .frame(width: 46, height: 44)
+            .background(active ? Palette.primary : Palette.sand, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+/// Search field + filter button in one row. `filter` is the button's tap target (a Menu or a Button).
+struct SearchFilterRow<F: View>: View {
+    let placeholder: String
+    @Binding var query: String
+    @ViewBuilder var filter: F
+    var body: some View {
+        HStack(spacing: 10) {
+            SearchBar(placeholder: placeholder, text: $query)
+            filter
+        }
+        .padding(.horizontal, 16)
+    }
+}
+
+/// Slim line under the search row that shows what is filtered, with a Clear action. Hidden when nothing is active.
+struct ActiveFilters<Pills: View>: View {
+    let active: Bool
+    let onClear: () -> Void
+    @ViewBuilder var pills: Pills
+    var body: some View {
+        if active {
+            HStack(spacing: 8) {
+                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { pills } }
+                Button("Clear", action: onClear).font(.app(13, .semibold)).foregroundStyle(Palette.muted)
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+}
+
+// MARK: - Filter popover (Wanted / Offered)
+
+protocol FilterCategory: CaseIterable, Identifiable, Hashable {
+    var title: String { get }
+    var symbol: String { get }
+    var tint: Color { get }
+}
+extension SkillCategory: FilterCategory { var title: String { rawValue } }
+extension ResourceCategory: FilterCategory { var title: String { rawValue }; var tint: Color { gradient.0 } }
+
+/// Small floating filter card that opens anchored to the filter button. Changes apply live; tap outside to close.
+struct FilterPopover<C: FilterCategory>: View where C.AllCases: RandomAccessCollection {
+    var modeTitles: (all: String, mine: String)? = nil
+    @Binding var mineOnly: Bool
+    @Binding var categories: Set<C>
+
+    private var hasFilters: Bool { mineOnly || !categories.isEmpty }
+    private let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let modeTitles {
+                HStack(spacing: 8) {
+                    option(modeTitles.all, symbol: nil, tint: Palette.primary, on: !mineOnly) { mineOnly = false }
+                    option(modeTitles.mine, symbol: nil, tint: Palette.primary, on: mineOnly) { mineOnly = true }
+                }
+            }
+            HStack {
+                Text("Category").font(.app(13, .bold)).foregroundStyle(Palette.muted)
+                Spacer()
+                Button("Clear") { withAnimation(.snappy) { mineOnly = false; categories = [] } }
+                    .font(.app(13, .semibold)).foregroundStyle(hasFilters ? Palette.primary : Palette.muted.opacity(0.4))
+                    .disabled(!hasFilters)
+            }
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(C.allCases) { c in
+                    option(c.title, symbol: c.symbol, tint: c.tint, on: categories.contains(c)) {
+                        if categories.contains(c) { categories.remove(c) } else { categories.insert(c) }
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(width: 300)
+        .presentationCompactAdaptation(.popover)
+    }
+
+    private func option(_ title: String, symbol: String?, tint: Color, on: Bool, action: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy(duration: 0.2)) { action() } } label: {
+            HStack(spacing: 6) {
+                if let symbol { Image(systemName: symbol).font(.system(size: 13, weight: .semibold)) }
+                Text(title).font(.app(14, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(on ? tint : Palette.ink)
+            .frame(maxWidth: .infinity).padding(.vertical, 10)
+            .background(on ? tint.opacity(0.14) : Palette.sand, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(on ? tint : .clear, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct CategoryChip: View {
+    let title: String
+    let symbol: String
+    let tint: Color
+    let selected: Bool
+    var fill = false
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
+                Text(title).font(.app(14, .semibold)).lineLimit(1)
+            }
+            .frame(maxWidth: fill ? .infinity : nil)
+            .padding(.horizontal, 12).padding(.vertical, 11)
+            .foregroundStyle(selected ? Palette.onPrimary : Palette.ink)
+            .background(selected ? tint : Palette.surface, in: Capsule())
+            .overlay(Capsule().stroke(selected ? tint : Palette.line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Underlined text tabs for switching between scopes of a list (e.g. All / I'm helping / My requests).
+struct ScopeTabs: View {
+    let titles: [String]
+    @Binding var selection: Int
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(titles.indices, id: \.self) { i in
+                Button {
+                    // switch instantly: animating here makes the whole list slide in from below
+                    var t = Transaction(); t.disablesAnimations = true
+                    withTransaction(t) { selection = i }
+                } label: {
+                    Text(titles[i]).font(.app(15, selection == i ? .bold : .semibold)).lineLimit(1).minimumScaleFactor(0.85)
+                        .foregroundStyle(selection == i ? Palette.primary : Palette.muted)
+                        .frame(maxWidth: .infinity).padding(.top, 4).padding(.bottom, 10)
+                        .overlay(alignment: .bottom) {
+                            Rectangle().fill(selection == i ? Palette.primary : .clear).frame(height: 3)
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .background(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
+        .padding(.horizontal, 16)
+    }
+}
