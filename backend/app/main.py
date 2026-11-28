@@ -4,12 +4,20 @@ from fastapi.responses import JSONResponse
 from app.core.auth import AuthError
 from app.modules.communities.router import router as communities_router
 from app.modules.events.router import router as events_router
+from app.modules.chat.router import router as chat_router
+from app.modules.news.router import router as news_router
+from app.modules.resources.router import router as resources_router
+from app.modules.skills.router import router as skills_router
 from app.modules.users.router import router as users_router
 
 app = FastAPI(title="Community API")
 app.include_router(communities_router)
 app.include_router(events_router)
 app.include_router(users_router)
+app.include_router(news_router)
+app.include_router(skills_router)
+app.include_router(resources_router)
+app.include_router(chat_router)
 
 
 @app.exception_handler(AuthError)
