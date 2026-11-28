@@ -50,6 +50,17 @@
                ReferencedContainer = "container:CommunityApp.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "BE5CF8A61BABE921057B27BD"
+               BuildableName = "CommunityAppUITests.xctest"
+               BlueprintName = "CommunityAppUITests"
+               ReferencedContainer = "container:CommunityApp.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>

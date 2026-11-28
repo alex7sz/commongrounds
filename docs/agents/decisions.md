@@ -46,6 +46,21 @@ Agent:
 - The dev seed mirrors the prototype's mock data (same community slugs, events, chats) so the demo looks
   the same on live data.
 
+## 2026-11-28: community location and management
+- New communities are placed on a map. Interest = pin + radius circle; city/neighborhood = place search whose
+  OpenStreetMap outline (Nominatim, called from the iOS app) is stored in `communities.boundary` (jsonb); no
+  outline found = pin fallback. The client computes `radius_m` from the outline; the backend only bounds-checks.
+- The create form offers **Place** or **Other** (the `interest` kind; the app shows it as "Other", the API value stays `interest`). A place's type (City / Neighborhood) is detected from
+  OpenStreetMap's `addresstype` (`PlaceSearch.kind(of:)`) and can be corrected on the selected-place card.
+  Local matches (bundled Munich areas) update while typing; OpenStreetMap is searched only on tap/return
+  (the public service forbids autocomplete).
+- Admins (membership role `admin`) can edit, manage members and delete. A community always keeps one admin:
+  the last admin can't leave, demote themselves or be removed (delete the community instead).
+- Duplicates: `POST/PATCH /communities` answer 409 when a community of the same type has the same name within
+  25 km, or (city/neighborhood) a center within 500 m. The app checks the same rules while you fill in the form
+  and offers "Join" instead (`Store.similarCommunity`).
+- Seeded communities (`slug` set) can't be deleted or moved (protects the shared demo DB).
+
 ## 2026-11-28: earlier
 - Monorepo, modular FastAPI monolith, Flyway SQL migrations, hand-written SQLAlchemy models, PostGIS.
 - Sign in with Apple is the only real login; the backend issues its own HS256 JWT (7 days).

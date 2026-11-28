@@ -8,6 +8,7 @@ struct ProfileView: View {
     @Environment(Store.self) private var store
     @Environment(AuthStore.self) private var auth
     @State private var showFinder = false
+    @State private var managing: Community?
 
     private func close() { withAnimation(.snappy(duration: 0.3)) { store.showProfile = false } }
 
@@ -57,6 +58,7 @@ struct ProfileView: View {
         }
         .background(Palette.cream.ignoresSafeArea())
         .sheet(isPresented: $showFinder) { CommunityFinderView() }
+        .sheet(item: $managing) { ManageCommunityView(communityID: $0.id) }
     }
 
     // MARK: Header: small round picture, centered (no banner, keeps the page compact)
@@ -163,8 +165,21 @@ struct ProfileView: View {
             .padding(12)
         }
         .frame(width: 140, height: 180)
+        .overlay(alignment: .topTrailing) {
+            if c.isAdmin {
+                Button { managing = c } label: {
+                    Image(systemName: "gearshape.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
+                        .frame(width: 30, height: 30).background(Palette.surface, in: Circle())
+                        .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
+                }
+                .buttonStyle(.plain).accessibilityLabel("Manage \(c.name)").padding(8)
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contextMenu {
+            if c.isAdmin {
+                Button("Manage community", systemImage: "gearshape") { managing = c }
+            }
             Button("Leave community", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { store.toggleCommunity(c.id) }
         }
     }

@@ -3,12 +3,38 @@ import MapKit
 
 // MARK: - Community finder (join / create)
 
+/// Reports how far a ScrollView is scrolled (iOS 18+; on iOS 17 the header just stays full size).
+private struct ScrollOffsetTracker: ViewModifier {
+    @Binding var offset: CGFloat
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, new in offset = new }
+        } else {
+            content
+        }
+    }
+}
+
 struct CommunityFinderView: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var kind: CommunityKind? = nil
+    /// "New" chip: hide communities I already joined, so a search doesn't start with my old ones.
+    @State private var onlyNew = false
+    private func inScope(_ c: Community) -> Bool { !onlyNew || !store.isJoined(c.id) }
     @State private var showCreate = false
+    /// How far the list is scrolled. The header (search, chips, map) shrinks one-to-one with it, like Airbnb's.
+    @State private var scrollOffset: CGFloat = 0
+    private static let mapFullHeight: CGFloat = 240
+    private static let mapCompactHeight: CGFloat = 84
+    /// Search row + chips above the map (8 top padding, 46 search, 12 gap, 34 chips, 12 gap).
+    private static let topSectionHeight: CGFloat = 112
+    private static let headerBottomPadding: CGFloat = 10
+    private var mapShownHeight: CGFloat {
+        max(Self.mapCompactHeight, Self.mapFullHeight - max(scrollOffset, 0))
+    }
+    private var mapIsCompact: Bool { mapShownHeight < Self.mapFullHeight - 24 }
     @State private var focusedID: String? = nil
     @State private var location = LocationProvider()
     @State private var camera: MapCameraPosition = .region(MKCoordinateRegion(
@@ -17,25 +43,36 @@ struct CommunityFinderView: View {
     /// List below the map (respects the type chips and the search).
     private var results: [Community] {
         store.communities
+            .filter(inScope)
             .filter { kind == nil || $0.kind == kind }
             .filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
-            .sorted { $0.distanceKm < $1.distanceKm }
+            .sorted {
+                // Communities I joined come first, then the nearest.
+                let (a, b) = (store.isJoined($0.id), store.isJoined($1.id))
+                return a != b ? a : $0.distanceKm < $1.distanceKm
+            }
     }
 
     /// On the map: my communities, plus whatever I searched for or tapped, limited to the chosen type.
     /// With the "Neighborhood" filter every district is shown (mine highlighted), so you can look around.
     private var onMap: [Community] {
         store.communities.filter { c in
-            guard kind == nil || c.kind == kind else { return false }
+            guard inScope(c), kind == nil || c.kind == kind else { return false }
             return store.isJoined(c.id)
                 || c.id == focusedID
                 || (kind == .neighborhood && c.kind == .neighborhood)
                 || (!query.isEmpty && c.name.localizedCaseInsensitiveContains(query))
         }
     }
-    private var mapCities: [Community] { onMap.filter { $0.kind == .city && CityBoundaries.all[$0.id] != nil } }
-    private var mapDistricts: [Community] { onMap.filter { $0.kind == .neighborhood && DistrictBoundaries.all[$0.id] != nil } }
-    private var mapPins: [Community] { onMap.filter { $0.kind == .interest || ($0.kind == .neighborhood && DistrictBoundaries.all[$0.id] == nil) } }
+    /// Outline of a community: stored in the backend (created in the app) or hard-coded for the seeded ones.
+    private func rings(_ c: Community) -> [[CLLocationCoordinate2D]]? {
+        if let stored = store.boundaries[c.id], !stored.isEmpty { return stored }
+        let fixed = c.kind == .city ? CityBoundaries.all[c.id] : DistrictBoundaries.all[c.id]
+        return fixed.map { [$0] }
+    }
+    private var mapCities: [Community] { onMap.filter { $0.kind == .city && rings($0) != nil } }
+    private var mapDistricts: [Community] { onMap.filter { $0.kind == .neighborhood && rings($0) != nil } }
+    private var mapPins: [Community] { onMap.filter { $0.kind == .interest || ($0.kind != .interest && rings($0) == nil) } }
 
     private func center(of pts: [CLLocationCoordinate2D]) -> CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: pts.map(\.latitude).reduce(0, +) / Double(pts.count),
@@ -44,39 +81,44 @@ struct CommunityFinderView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                VStack(spacing: 12) {
-                    SearchBar(placeholder: "Search neighborhoods, clubs, interests", text: $query)
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
-                            FilterChip(title: "All", selected: kind == nil) { kind = nil }
-                            ForEach(CommunityKind.allCases) { k in
-                                FilterChip(title: k.rawValue, selected: kind == k) { kind = (kind == k ? nil : k) }
-                            }
-                        }
-                    }
-
-                    mapView
-                }
-                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 10)
-
+            ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 12) {
+                        // Room for the full-size header, which floats above the list.
+                        Color.clear
+                            .frame(height: Self.topSectionHeight + Self.mapFullHeight + Self.headerBottomPadding - 12)
+                            .id("finder-top")
                         if results.isEmpty {
-                            EmptyState(symbol: "magnifyingglass", title: "No communities found", message: "Try another name, or start your own.")
+                            EmptyState(symbol: "magnifyingglass", title: "No communities found", message: "Try another name, or tap + to create your own.")
                         }
                         ForEach(results) { c in row(c) }
-                        PrimaryButton(title: "Start a new community", symbol: "plus.circle.fill", filled: false) { showCreate = true }
-                            .padding(.top, 6)
                     }
+                    .animation(.snappy, value: results.map(\.id))
                     .padding(.horizontal, 16).padding(.bottom, 20)
                 }
+                .scrollDismissesKeyboard(.immediately)
+                .modifier(ScrollOffsetTracker(offset: $scrollOffset))
+                .overlay(alignment: .top) { header(proxy) }
             }
             .background(Palette.cream)
             .navigationTitle("Find communities").navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Palette.cream, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .sheet(isPresented: $showCreate) { CreateCommunityView() }
+            .alert("You're the only admin", isPresented: Binding(
+                get: { store.leaveBlockedID != nil }, set: { if !$0 { store.leaveBlockedID = nil } }),
+                   presenting: store.leaveBlockedID.flatMap { store.community($0) }) { c in
+                if c.members <= 1 { Button("Delete community", role: .destructive) { store.deleteCommunity(c.id) } }
+                Button("OK", role: .cancel) {}
+            } message: { c in
+                Text(c.members <= 1
+                     ? "Nobody else is in “\(c.name)”, so you can't leave it. Delete it instead."
+                     : "Make another member admin first (Profile → Manage → Members), then you can leave “\(c.name)”.")
+            }
+            .onChange(of: onlyNew) {
+                if let id = focusedID, !results.contains(where: { $0.id == id }) { focusedID = nil; recenterOnUser() }
+            }
             .onChange(of: kind) {
                 // Switching the type filter drops a focus that no longer fits, and zooms back out to the user's area.
                 guard let id = focusedID, !results.contains(where: { $0.id == id }) else { return }
@@ -91,11 +133,54 @@ struct CommunityFinderView: View {
         }
     }
 
+    /// Search, filters and map. Floats above the list; the map shrinks while the list scrolls.
+    private func header(_ proxy: ScrollViewProxy) -> some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 10) {
+                SearchBar(placeholder: "Search places, clubs, groups", text: $query)
+                Button { showCreate = true } label: {
+                    Image(systemName: "plus").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.onPrimary)
+                        .frame(width: 46, height: 46)
+                        .background(Palette.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .accessibilityLabel("Start a new community")
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack {
+                    FilterChip(title: "New", selected: onlyNew) { onlyNew.toggle() }
+                    Capsule().fill(Palette.muted.opacity(0.35)).frame(width: 1, height: 20).padding(.horizontal, 2)
+                    FilterChip(title: "All", selected: kind == nil) { kind = nil }
+                    ForEach(CommunityKind.allCases) { k in
+                        FilterChip(title: k.rawValue, selected: kind == k) { kind = (kind == k ? nil : k) }
+                    }
+                }
+            }
+
+            // The map keeps its full size and is only clipped, so resizing never re-lays-out MapKit.
+            mapView
+                .frame(height: Self.mapFullHeight)
+                .frame(height: mapShownHeight)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .allowsHitTesting(!mapIsCompact)
+                .overlay {
+                    if mapIsCompact {
+                        // A small map is only a preview: tapping it scrolls back up and opens it again.
+                        Color.clear.contentShape(Rectangle()).onTapGesture {
+                            withAnimation(.snappy) { proxy.scrollTo("finder-top", anchor: .top) }
+                        }
+                    }
+                }
+        }
+        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, Self.headerBottomPadding)
+        .background(Palette.cream.shadow(color: .black.opacity(scrollOffset > 4 ? 0.10 : 0), radius: 6, y: 3))
+    }
+
     // MARK: Map
 
     private func labelPosition(_ c: Community) -> CLLocationCoordinate2D {
         if c.id == "munich" { return CLLocationCoordinate2D(latitude: 48.105, longitude: 11.50) }
-        let pts = CityBoundaries.all[c.id] ?? []
+        let pts = rings(c).map { Array($0.joined()) } ?? []
         guard !pts.isEmpty else { return CLLocationCoordinate2D(latitude: c.latitude, longitude: c.longitude) }
         return CLLocationCoordinate2D(latitude: pts.map(\.latitude).reduce(0, +) / Double(pts.count),
                                       longitude: pts.map(\.longitude).reduce(0, +) / Double(pts.count))
@@ -103,7 +188,7 @@ struct CommunityFinderView: View {
 
     /// The area to show for a community: its boundary for cities, a tight view for neighborhoods, a wider one for clubs.
     private func region(for c: Community) -> MKCoordinateRegion {
-        if let pts = CityBoundaries.all[c.id] ?? DistrictBoundaries.all[c.id], let first = pts.first {
+        if let all = rings(c), case let pts = Array(all.joined()), let first = pts.first {
             var minLat = first.latitude, maxLat = first.latitude, minLon = first.longitude, maxLon = first.longitude
             for p in pts { minLat = min(minLat, p.latitude); maxLat = max(maxLat, p.latitude); minLon = min(minLon, p.longitude); maxLon = max(maxLon, p.longitude) }
             return MKCoordinateRegion(
@@ -131,15 +216,17 @@ struct CommunityFinderView: View {
         Map(position: $camera) {
             UserAnnotation()
             ForEach(mapDistricts) { c in
-                if let pts = DistrictBoundaries.all[c.id] {
+                if let all = rings(c) {
                     let joined = store.isJoined(c.id), focused = c.id == focusedID
-                    MapPolygon(coordinates: pts)
-                        .foregroundStyle(Palette.primary.opacity(focused ? 0.30 : (joined ? 0.22 : 0.06)))
-                        .stroke(Palette.primary.opacity(focused || joined ? 1 : 0.55), lineWidth: focused ? 3 : 1.5)
+                    ForEach(Array(all.enumerated()), id: \.offset) { _, pts in
+                        MapPolygon(coordinates: pts)
+                            .foregroundStyle(Palette.primary.opacity(focused ? 0.30 : (joined ? 0.22 : 0.06)))
+                            .stroke(Palette.primary.opacity(focused || joined ? 1 : 0.55), lineWidth: focused ? 3 : 1.5)
+                    }
                 }
             }
             ForEach(mapDistricts.filter { store.isJoined($0.id) || $0.id == focusedID }) { c in
-                if let pts = DistrictBoundaries.all[c.id] {
+                if let all = rings(c), case let pts = Array(all.joined()), !pts.isEmpty {
                     Annotation("", coordinate: center(of: pts), anchor: .center) {
                         Text(c.name).font(.app(11, .bold)).foregroundStyle(Palette.primary)
                             .padding(.horizontal, 8).padding(.vertical, 3)
@@ -149,10 +236,12 @@ struct CommunityFinderView: View {
                 }
             }
             ForEach(mapCities) { c in
-                if let pts = CityBoundaries.all[c.id] {
-                    MapPolygon(coordinates: pts)
-                        .foregroundStyle(Palette.primary.opacity(c.id == focusedID ? 0.22 : (store.isJoined(c.id) ? 0.16 : 0.07)))
-                        .stroke(Palette.primary, lineWidth: c.id == focusedID ? 3.5 : 2.5)
+                if let all = rings(c) {
+                    ForEach(Array(all.enumerated()), id: \.offset) { _, pts in
+                        MapPolygon(coordinates: pts)
+                            .foregroundStyle(Palette.primary.opacity(c.id == focusedID ? 0.22 : (store.isJoined(c.id) ? 0.16 : 0.07)))
+                            .stroke(Palette.primary, lineWidth: c.id == focusedID ? 3.5 : 2.5)
+                    }
                 }
             }
             ForEach(mapCities) { c in
@@ -183,8 +272,6 @@ struct CommunityFinderView: View {
             }
         }
         .mapControls { MapUserLocationButton(); MapCompass() }
-        .frame(height: 260)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .onAppear {
             location.start()
             if !query.isEmpty, let first = results.first { focus(first) }
