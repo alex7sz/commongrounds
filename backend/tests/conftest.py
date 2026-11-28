@@ -1,7 +1,7 @@
 import os
 
 os.environ.setdefault("JWT_SECRET", "test-secret")
-os.environ.setdefault("APPLE_BUNDLE_ID", "com.example.community")
+os.environ.setdefault("APPLE_BUNDLE_ID", "com.example.communityapp")
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://app:app@localhost:5432/app")
 
 import pytest  # noqa: E402

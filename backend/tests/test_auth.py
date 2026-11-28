@@ -11,6 +11,13 @@ from app.core.auth import AppleClaims, AuthError
 from app.core.config import settings
 
 
+@pytest.fixture(autouse=True)
+def _clear_apple_keys_cache():
+    auth._keys_cache.clear()
+    yield
+    auth._keys_cache.clear()
+
+
 def _fake_apple(monkeypatch, sub="apple-sub-1", email="a@example.com"):
     monkeypatch.setattr(auth, "verify_apple_token", lambda token: AppleClaims(sub=sub, email=email))
 
@@ -69,23 +76,46 @@ def test_me_with_expired_token_is_401(client, monkeypatch):
     assert resp.status_code == 401
 
 
-def test_apple_token_wrong_audience_is_401(client, monkeypatch):
+def _apple_setup(monkeypatch):
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(private_key.public_key()))
     jwk.update({"kid": "test-kid", "alg": "RS256", "use": "sig"})
     monkeypatch.setattr(auth, "_fetch_apple_keys", lambda: {"keys": [jwk]})
     auth._keys_cache.clear()
-    token = jwt.encode(
+    return private_key
+
+
+def _apple_token(private_key, aud=None, exp_offset=300):
+    return jwt.encode(
         {
             "iss": "https://appleid.apple.com",
-            "aud": "com.someone.else",
+            "aud": aud or settings.apple_bundle_id,
             "sub": "apple-sub-1",
-            "exp": int(time.time()) + 300,
+            "exp": int(time.time()) + exp_offset,
         },
         private_key,
         algorithm="RS256",
         headers={"kid": "test-kid"},
     )
+
+
+def test_apple_token_valid_returns_claims(monkeypatch):
+    token = _apple_token(_apple_setup(monkeypatch))
+    claims = auth.verify_apple_token(token)
+    assert isinstance(claims, AppleClaims)
+    assert claims.sub == "apple-sub-1"
+
+
+def test_apple_token_wrong_audience_is_401(client, monkeypatch):
+    token = _apple_token(_apple_setup(monkeypatch), aud="com.someone.else")
+    with pytest.raises(AuthError):
+        auth.verify_apple_token(token)
+    resp = client.post("/auth/apple", json={"identity_token": token})
+    assert resp.status_code == 401
+
+
+def test_apple_token_expired_is_401(client, monkeypatch):
+    token = _apple_token(_apple_setup(monkeypatch), exp_offset=-3600)
     with pytest.raises(AuthError):
         auth.verify_apple_token(token)
     resp = client.post("/auth/apple", json={"identity_token": token})
