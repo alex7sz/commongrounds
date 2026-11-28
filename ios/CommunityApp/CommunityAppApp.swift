@@ -3,29 +3,97 @@ import SwiftUI
 @main
 struct CommunityAppApp: App {
     @State private var auth = AuthStore()
+    @State private var store = Store()
+
+    init() { AppFonts.register() }
 
     var body: some Scene {
         WindowGroup {
-            RootView().environment(auth)
+            RootView()
+                .environment(auth)
+                .environment(store)
         }
     }
 }
 
 struct RootView: View {
     @Environment(AuthStore.self) private var auth
+    @Environment(Store.self) private var store
+
+    private var isSignedIn: Bool { auth.isLoggedIn || store.emailPreviewSession }
 
     var body: some View {
-        if auth.isLoggedIn {
-            TabView {
-                CommunitiesView().tabItem { Label("Communities", systemImage: "person.3") }
-                EventsView().tabItem { Label("Events", systemImage: "calendar") }
-                NewsfeedView().tabItem { Label("Newsfeed", systemImage: "newspaper") }
-                SkillsView().tabItem { Label("Skills", systemImage: "wrench.and.screwdriver") }
-                ResourcesView().tabItem { Label("Resources", systemImage: "shippingbox") }
-                ChatsView().tabItem { Label("Chats", systemImage: "bubble.left.and.bubble.right") }
+        @Bindable var store = store
+        ZStack {
+            if isSignedIn {
+                VStack(spacing: 0) {
+                    TabView(selection: $store.tab) {
+                        NewsfeedView().tag(AppTab.feed).toolbar(.hidden, for: .tabBar)
+                        EventsView().tag(AppTab.events).toolbar(.hidden, for: .tabBar)
+                        SkillsView().tag(AppTab.skills).toolbar(.hidden, for: .tabBar)
+                        ResourcesView().tag(AppTab.resources).toolbar(.hidden, for: .tabBar)
+                        ChatsView().tag(AppTab.messages).toolbar(.hidden, for: .tabBar)
+                    }
+                    AppTabBar()
+                }
+                .transition(.opacity)
+            } else {
+                LoginView().transition(.opacity)
             }
-        } else {
-            LoginView()
+
+            if let toast = store.toast {
+                VStack {
+                    Spacer()
+                    ToastView(text: toast).padding(.bottom, 100)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .allowsHitTesting(false)
+            }
         }
+        .animation(.spring(duration: 0.35), value: store.toast)
+        .animation(.easeInOut(duration: 0.3), value: isSignedIn)
     }
+}
+
+/// Opaque tab bar (the system one turns into see-through glass on iOS 26+ and loses contrast over photos).
+struct AppTabBar: View {
+    @Environment(Store.self) private var store
+
+    private let items: [(AppTab, String, String)] = [
+        (.feed, "Feed", "house.fill"),
+        (.events, "Events", "calendar"),
+        (.skills, "Help", "hand.raised.fill"),
+        (.resources, "Share", "arrow.2.squarepath"),
+        (.messages, "Chats", "bubble.left.and.bubble.right.fill"),
+    ]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(items, id: \.0) { tab, title, symbol in
+                let selected = store.tab == tab
+                Button { store.tab = tab } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: symbol).font(.system(size: 21, weight: .semibold)).frame(height: 26)
+                            .overlay(alignment: .topTrailing) {
+                                if tab == .messages, unread > 0 {
+                                    Text("\(unread)").font(.app(10, .bold)).foregroundStyle(.white)
+                                        .frame(minWidth: 16, minHeight: 16).background(Palette.terracotta, in: Circle())
+                                        .offset(x: 10, y: -6)
+                                }
+                            }
+                        Text(title).font(.app(11, .semibold))
+                    }
+                    .foregroundStyle(selected ? Palette.primary : Palette.muted)
+                    .frame(maxWidth: .infinity).padding(.top, 9).padding(.bottom, 4)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 8)
+        .background(Palette.surface.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
+    }
+
+    private var unread: Int { store.chats.reduce(0) { $0 + $1.unread } }
 }

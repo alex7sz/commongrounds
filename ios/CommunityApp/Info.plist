@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Community</string>
+	<string>Common Ground</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -29,6 +29,8 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Community connects to the backend running on your computer during development.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Common Ground shows communities and events near you.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 </dict>
