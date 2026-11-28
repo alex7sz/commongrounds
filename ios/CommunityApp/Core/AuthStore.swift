@@ -10,7 +10,7 @@ protocol TokenStorage {
 }
 
 struct KeychainTokenStorage: TokenStorage {
-    private let service = "com.example.communityapp.auth"
+    private let service = "com.hackatum.community.a08654.auth"
     private let account = "access_token"
 
     private var baseQuery: [String: Any] {
