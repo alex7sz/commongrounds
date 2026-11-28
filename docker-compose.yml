@@ -37,8 +37,11 @@ services:
       APNS_SANDBOX: ${APNS_SANDBOX:-1}
       # POST /auth/dev (login without Apple) for the simulator, the smoke test and agents. Never set in the cloud.
       DEV_LOGIN: "1"
+      # Local-only shortcut for registering the seeded/demo charity account. Never set in the cloud.
+      CHARITY_DEMO_CODE: ${CHARITY_DEMO_CODE:-local-demo-only}
+      CHARITY_ADMIN_TOKEN: ${CHARITY_ADMIN_TOKEN:-}
     depends_on:
       flyway:
         condition: service_completed_successfully
     ports:
-      - "8000:8000"
+      - "${API_PORT:-8000}:8000"

@@ -8,9 +8,14 @@ enum APIError: Error, LocalizedError {
         switch self {
         case .invalidResponse:
             return "The server sent an unexpected response."
-        case .http(let status, let body):
-            let detail = String(data: body, encoding: .utf8) ?? ""
-            return "Server error \(status). \(detail)"
+        case .http(let status, _):
+            if let detail { return detail }
+            switch status {
+            case 401: return "Please log in again."
+            case 429: return "Too many attempts. Try again in a minute."
+            case 500...: return "Something went wrong on our side. Please try again."
+            default: return "That didn't work. Please check your details and try again."
+            }
         }
     }
 }
@@ -86,12 +91,36 @@ extension APIError {
         return false
     }
 
-    /// The backend's `detail` message when it is a plain string, for showing to the user.
+    /// The backend's `detail` message for showing to the user: a plain string, or the first field problem of a
+    /// validation error ("Password: String should have at least 8 characters" becomes a readable sentence).
     var detail: String? {
         guard case .http(_, let body) = self,
               let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else { return nil }
-        return json["detail"] as? String
+        if let text = json["detail"] as? String { return text }
+        if let first = (json["detail"] as? [[String: Any]])?.first {
+            let field = ((first["loc"] as? [Any])?.last as? String)?.replacingOccurrences(of: "_", with: " ").capitalized
+            switch first["type"] as? String {
+            case "string_too_short" where field == "Password": return "Your password needs at least 8 characters."
+            case "string_too_short": return "\(field ?? "A field") is too short."
+            case "missing": return "\(field ?? "A field") is required."
+            default: return field.map { "Please check \($0.lowercased())." }
+            }
+        }
+        return nil
     }
+}
+
+/// Text for any error shown in the UI, including "no connection" cases.
+func friendlyMessage(_ error: Error) -> String {
+    if let urlError = error as? URLError {
+        switch urlError.code {
+        case .notConnectedToInternet, .cannotConnectToHost, .cannotFindHost, .networkConnectionLost, .timedOut,
+             .dnsLookupFailed, .internationalRoamingOff:
+            return "Can't reach the server. Check your connection and that you're on the same Wi-Fi as the backend."
+        default: return "Network problem. Please try again."
+        }
+    }
+    return error.localizedDescription
 }
 
 private struct AnyEncodable: Encodable {

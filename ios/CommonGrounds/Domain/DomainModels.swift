@@ -112,6 +112,7 @@ struct Event: Identifiable, Hashable {
     var attendeeIDs: [String]
     var status: EventStatus = .upcoming
     var posted: Bool = false
+    var organizerIsCharity = false
     var postedAt: Date? = nil
     var photos: [PhotoTile] = []
     var impact: String = ""

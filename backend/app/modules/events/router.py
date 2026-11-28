@@ -25,6 +25,8 @@ _COLUMNS = """
     e.id, e.community_id, e.kind, e.name, e.description, e.starts_at, e.place, e.type, e.status,
     e.capacity, e.created_at, e.created_by AS organizer_id,
     e.posted_at, e.caption, e.story,
+    EXISTS(SELECT 1 FROM charities ch WHERE ch.user_id = e.created_by
+            AND ch.verification_status = 'verified') AS organizer_is_charity,
     ST_Y(e.location::geometry) AS lat, ST_X(e.location::geometry) AS lon,
     (SELECT count(*) FROM event_participants p WHERE p.event_id = e.id) AS participant_count,
     (SELECT coalesce(json_agg(json_build_object('id', u.id, 'name', u.name, 'role', p.role,

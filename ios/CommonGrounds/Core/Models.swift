@@ -6,7 +6,25 @@ import Foundation
 struct APIUser: Decodable {
     let id: String
     let name: String?
+    let email: String?
+    let accountType: String?
 }
+
+struct APICharity: Decodable {
+    let id: String
+    let legalName: String
+    let websiteURL: String
+    let donationURL: String
+    let city: String
+    let verificationStatus: String
+    let verifiedAt: Date?
+    let websiteHost: String
+    let proofToken: String?
+    let emailConfirmed: Bool
+    let websiteProven: Bool
+}
+
+struct APIActionResult: Decodable { let message: String }
 
 struct APIParticipant: Decodable {
     let id: String
@@ -63,6 +81,7 @@ struct APIPost: Decodable {
     let capacity: Int?
     let createdAt: Date
     let organizerId: String?
+    let organizerIsCharity: Bool?
     let participants: [APIParticipant]
     let chatId: String?
     let distanceKm: Double?

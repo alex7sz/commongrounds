@@ -63,7 +63,7 @@ def test_models_roundtrip(db):
 
 EXPECTED_TABLES = {
     "users", "communities", "memberships", "events", "event_participants", "event_reactions",
-    "chats", "chat_members", "chat_reads", "messages", "photos", "impact_tags", "event_impact_tags", "device_tokens",
+    "chats", "chat_members", "chat_reads", "messages", "photos", "impact_tags", "event_impact_tags", "device_tokens", "charities", "charity_reports", "auth_tokens",
 }
 
 # PostGIS geography columns are deliberately unmapped; routers use raw SQL for them.

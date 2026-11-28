@@ -32,3 +32,10 @@ def client(db):
         yield TestClient(app)
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    from app.modules.users import charity_trust
+
+    charity_trust._hits.clear()

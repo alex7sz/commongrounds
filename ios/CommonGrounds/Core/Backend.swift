@@ -54,6 +54,7 @@ extension Store {
         self.onUnauthorized = onUnauthorized
         NotificationSettings.shared.start(api: api)
         meID = ""
+        charityProfile = nil
         users = []; communities = []; joined = []; selected = []
         events = []; wanted = []; offers = []; chats = []
         chatPath = []; tab = .feed
@@ -78,6 +79,7 @@ extension Store {
         meID = "me"
         users = MockData.users; communities = MockData.communities; joined = ["munich", "freimann", "running"]
         selected = []; events = MockData.events; wanted = MockData.wanted; offers = MockData.offers
+        charityProfile = nil
         chats = MockData.chats; impactTags = ImpactMetric.defaults
         chatPath = []; tab = .feed
     }
@@ -128,6 +130,7 @@ extension Store {
             async let tagsCall: [APIImpactTag] = api.request("/impact-tags")
             let (me, mine, nearby, posts, chatList, tags) =
                 try await (meCall, mineCall, nearbyCall, postsCall, chatsCall, tagsCall)
+            charityProfile = me.accountType == "charity" ? try? await api.request("/me/charity") : nil
             guard isLive, seq > appliedRefreshSeq else { return }
             appliedRefreshSeq = seq
             apply(me: me, mine: mine, nearby: nearby, posts: posts, chats: chatList, tags: tags)
@@ -216,6 +219,7 @@ extension Store {
                       chatID: p.chatId ?? "")
         e.status = p.status == "took_place" ? .completed : p.status == "cancelled" ? .cancelled : .upcoming
         e.posted = p.postedAt != nil
+        e.organizerIsCharity = p.organizerIsCharity ?? false
         e.postedAt = p.postedAt
         // Photo uploads are not built yet: finished events show the bundled photos for their type,
         // photos added on this phone stay until the app restarts.
