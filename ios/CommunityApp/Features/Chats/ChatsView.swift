@@ -103,11 +103,16 @@ struct ChatView: View {
                     .padding(.horizontal, 14).padding(.vertical, 10).background(Palette.surface)
                     .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
                 }
+                if !store.typingUserIDs.isEmpty {
+                    Text("Someone is typing…").font(.app(12, .semibold)).foregroundStyle(Palette.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.bottom, 4)
+                }
                 inputBar
             }
             .background(Palette.cream)
             .navigationTitle(c.title).navigationBarTitleDisplayMode(.inline)
             .onAppear { store.markRead(chatID) }
+            .onDisappear { store.setTyping(false, in: chatID) }
         }
     }
 
@@ -132,6 +137,7 @@ struct ChatView: View {
         HStack(spacing: 10) {
             TextField("Message", text: $text).focused($focused).padding(.horizontal, 14).padding(.vertical, 10)
                 .background(Palette.surface, in: Capsule()).overlay(Capsule().stroke(Palette.line))
+                .onChange(of: text) { _, value in store.setTyping(!value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, in: chatID) }
                 .onSubmit(send)
             Button(action: send) {
                 Image(systemName: "arrow.up").font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.onPrimary)

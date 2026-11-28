@@ -31,6 +31,10 @@ services:
       DATABASE_URL: postgresql+psycopg://app:app@db:5432/app
       JWT_SECRET: ${JWT_SECRET:-change-me}
       APPLE_BUNDLE_ID: ${APPLE_BUNDLE_ID:-com.szuminska.commonground}
+      APNS_KEY: ${APNS_KEY:-}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      APNS_SANDBOX: ${APNS_SANDBOX:-1}
       # POST /auth/dev (login without Apple) for the simulator, the smoke test and agents. Never set in the cloud.
       DEV_LOGIN: "1"
     depends_on:

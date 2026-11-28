@@ -1,13 +1,20 @@
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+import asyncio
+import json
+from collections import defaultdict
+
+import jwt
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, WebSocket, WebSocketDisconnect
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.auth import current_user
+from app.core.config import settings
 from app.core.db import get_session
 from app.modules.chat.schemas import ChatOut, DirectChatCreate, MessageCreate, MessageOut
+from app.modules.notifications import apns
 from app.modules.users.models import User
 
 # Chats are polled by the app (no WebSockets). Who is in a chat:
@@ -15,6 +22,36 @@ from app.modules.users.models import User
 # community chat -> members of the community
 # direct chat    -> the two rows in chat_members
 router = APIRouter(prefix="/chats")
+
+
+class ChatSocketHub:
+    def __init__(self) -> None:
+        self._connections: dict[uuid.UUID, set[WebSocket]] = defaultdict(set)
+        self._lock = asyncio.Lock()
+
+    async def join(self, chat_id: uuid.UUID, websocket: WebSocket) -> None:
+        async with self._lock:
+            self._connections[chat_id].add(websocket)
+
+    async def leave(self, chat_id: uuid.UUID, websocket: WebSocket) -> None:
+        async with self._lock:
+            self._connections[chat_id].discard(websocket)
+            if not self._connections[chat_id]:
+                self._connections.pop(chat_id, None)
+
+    async def broadcast(self, chat_id: uuid.UUID, payload: dict, exclude: WebSocket | None = None) -> None:
+        async with self._lock:
+            sockets = tuple(self._connections.get(chat_id, ()))
+        results = await asyncio.gather(
+            *(socket.send_json(payload) for socket in sockets if socket is not exclude),
+            return_exceptions=True,
+        )
+        for socket, result in zip((s for s in sockets if s is not exclude), results):
+            if isinstance(result, Exception):
+                await self.leave(chat_id, socket)
+
+
+socket_hub = ChatSocketHub()
 
 _MY_CHAT_IDS = """
     SELECT c.id FROM chats c JOIN event_participants p ON p.event_id = c.event_id
@@ -165,13 +202,14 @@ def list_messages(
 
 
 @router.post("/{chat_id}/messages", response_model=MessageOut, status_code=201)
-def send_message(
+async def send_message(
     chat_id: uuid.UUID,
     body: MessageCreate,
+    background: BackgroundTasks,
     user: User = Depends(current_user),
     session: Session = Depends(get_session),
 ) -> dict:
-    _get_chat_or_404(session, chat_id, user.id)
+    chat = _get_chat_or_404(session, chat_id, user.id)
     row = session.execute(
         text(
             """
@@ -184,7 +222,55 @@ def send_message(
     ).mappings().one()
     _mark_read(session, chat_id, user.id)
     session.commit()
+    # Fan-out is best effort; the HTTP response remains the source of truth.
+    await socket_hub.broadcast(chat_id, {"type": "message", "message": dict(row)})
+    # Push to the other members' devices (a no-op when APNs is not configured).
+    others = [uuid.UUID(str(m["id"])) for m in chat["members"] if str(m["id"]) != str(user.id)]
+    tokens = apns.tokens_for_users(session, others)
+    if tokens:
+        # Direct chats are titled with the other person's name, i.e. the sender for the recipient.
+        title, text_ = (user.name, body.text) if chat["kind"] == "direct" else (chat["title"], f"{user.name}: {body.text}")
+        background.add_task(apns.send_chat_message, tokens, title, text_, chat_id)
     return dict(row)
+
+
+def _websocket_user(websocket: WebSocket, session: Session) -> User | None:
+    token = websocket.query_params.get("token")
+    if not token:
+        return None
+    try:
+        claims = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"], options={"require": ["exp", "sub"]})
+        return session.get(User, uuid.UUID(claims["sub"]))
+    except (jwt.PyJWTError, ValueError, KeyError):
+        return None
+
+
+@router.websocket("/{chat_id}/socket")
+async def chat_socket(websocket: WebSocket, chat_id: uuid.UUID) -> None:
+    """Live chat stream. Authenticate with ?token=<JWT>; messages are still sent over HTTP."""
+    await websocket.accept()
+    session = next(get_session())
+    user = _websocket_user(websocket, session)
+    try:
+        if user is None:
+            await websocket.close(code=4401)
+            return
+        _get_chat_or_404(session, chat_id, user.id)
+        await socket_hub.join(chat_id, websocket)
+        await websocket.send_json({"type": "ready"})
+        while True:
+            event = json.loads(await websocket.receive_text())
+            if event.get("type") == "typing":
+                await socket_hub.broadcast(
+                    chat_id,
+                    {"type": "typing", "user_id": str(user.id), "is_typing": bool(event.get("is_typing"))},
+                    exclude=websocket,
+                )
+    except (WebSocketDisconnect, json.JSONDecodeError, HTTPException):
+        pass
+    finally:
+        await socket_hub.leave(chat_id, websocket)
+        session.close()
 
 
 @router.post("/{chat_id}/read", status_code=204)

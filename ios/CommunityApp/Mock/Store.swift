@@ -40,6 +40,7 @@ final class Store {
     var resources = MockData.resources
     var chats = MockData.chats
     var impactTags = ImpactMetric.defaults
+    var typingUserIDs: Set<String> = []
     /// Set when leaving a community was refused because I am its only admin; the finder explains what to do.
     var leaveBlockedID: String?
 
@@ -59,6 +60,7 @@ final class Store {
     @ObservationIgnored var appliedRefreshSeq = 0
     @ObservationIgnored var refreshTask: Task<Void, Never>?
     @ObservationIgnored var pollTask: Task<Void, Never>?
+    @ObservationIgnored var liveChatSocket: LiveChatSocket?
 
     init() { loadProfile() }
 

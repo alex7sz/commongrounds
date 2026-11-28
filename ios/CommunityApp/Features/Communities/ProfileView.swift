@@ -7,6 +7,7 @@ import PhotosUI
 struct ProfileView: View {
     @Environment(Store.self) private var store
     @Environment(AuthStore.self) private var auth
+    @Environment(NotificationSettings.self) private var notificationSettings
     @State private var showFinder = false
     @State private var managing: Community?
 
@@ -30,6 +31,7 @@ struct ProfileView: View {
                         if !store.bio.isEmpty { aboutSection }
                         communitiesSection
                         activitySection
+                        notificationsSection
                         signOut
                     }
                     .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 40)
@@ -198,6 +200,21 @@ struct ProfileView: View {
                 linkRow("gift.fill", Palette.terracotta, "My offers", offered, tab: .resources)
             }
             .card()
+        }
+    }
+
+    private var notificationsSection: some View {
+        section("Notifications") {
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle(isOn: Binding(get: { notificationSettings.chatNotificationsEnabled },
+                                     set: { notificationSettings.setChatNotificationsEnabled($0) })) {
+                    Label("New chat messages", systemImage: "bell.fill").font(.app(16, .semibold))
+                }
+                .tint(Palette.primary)
+                Text("Choose whether Common Ground can alert you about incoming chat messages.")
+                    .font(.app(12)).foregroundStyle(Palette.muted)
+            }
+            .padding(16).card(radius: 16)
         }
     }
 

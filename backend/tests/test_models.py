@@ -9,6 +9,7 @@ from app.modules.events.models import Event, EventReaction
 from app.modules.impact.models import EventImpactTag, ImpactTag
 from app.modules.photos.models import Photo
 from app.modules.users.models import User
+from app.modules.notifications.models import DeviceToken
 
 
 def saved_now(db):
@@ -41,6 +42,7 @@ def test_models_roundtrip(db):
     db.add(chat)
     db.flush()
     db.add_all([ChatMember(chat_id=chat.id, user_id=user.id), ChatRead(chat_id=chat.id, user_id=user.id, last_read_at=saved_now(db))])
+    db.add(DeviceToken(user_id=user.id, token="a" * 32))
     db.flush()
     db.expire_all()
 
@@ -55,12 +57,13 @@ def test_models_roundtrip(db):
     assert db.get(EventReaction, (event.id, user.id, "heart")) is not None
     assert db.get(ChatMember, (chat.id, user.id)) is not None
     assert db.get(ChatRead, (chat.id, user.id)) is not None
+    assert db.get(DeviceToken, (user.id, "a" * 32)) is not None
     assert db.get(Community, community_id) is not None
 
 
 EXPECTED_TABLES = {
     "users", "communities", "memberships", "events", "event_participants", "event_reactions",
-    "chats", "chat_members", "chat_reads", "messages", "photos", "impact_tags", "event_impact_tags",
+    "chats", "chat_members", "chat_reads", "messages", "photos", "impact_tags", "event_impact_tags", "device_tokens",
 }
 
 # PostGIS geography columns are deliberately unmapped; routers use raw SQL for them.
@@ -75,6 +78,7 @@ def test_orm_models_match_database_columns(db):
     import app.modules.impact.models  # noqa: F401
     import app.modules.photos.models  # noqa: F401
     import app.modules.users.models  # noqa: F401
+    import app.modules.notifications.models  # noqa: F401
 
     assert set(Base.metadata.tables) == EXPECTED_TABLES
 

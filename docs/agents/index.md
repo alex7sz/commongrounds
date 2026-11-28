@@ -11,7 +11,7 @@ Views ──> Store ──> APIClient ──HTTPS/JSON──> routers ──raw 
           (mock data when not signed in)      own JWT (7 days) after Sign in with Apple
 ```
 - Cloud: Cloud Run service `api` (europe-west1, project `hackatum-2026`), Cloud SQL `app-db`,
-  Artifact Registry `backend`, Cloud Run Job `migrate`, secrets `DATABASE_URL`, `JWT_SECRET`,
+  Artifact Registry `backend`, Cloud Run Job `migrate`, secrets `DATABASE_URL`, `JWT_SECRET`, optional `APNS_KEY`/`APNS_KEY_ID`/`APNS_TEAM_ID` (push),
   `DB_PASSWORD` in Secret Manager. URL: https://api-267959416894.europe-west1.run.app
 - Local: `docker-compose.yml` runs db + flyway + backend on :8000 with `DEV_LOGIN=1`.
 
