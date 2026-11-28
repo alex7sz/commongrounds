@@ -37,10 +37,11 @@
 		2FCBA66435649E5916C06A3D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		32FB3C6E38542308D16C88EF /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		3D0191FB0DE65A1EC80A243B /* ChatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatsView.swift; sourceTree = "<group>"; };
-		4B80F98EC566247C8AFDF57F /* CommunityApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CommunityApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4B80F98EC566247C8AFDF57F /* CommunityApp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CommunityApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		69CB009FB9FF5DD9FD4D4C86 /* CommunityApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CommunityApp.entitlements; sourceTree = "<group>"; };
 		6DA427A51F6CAECA7B110A8F /* AuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthStore.swift; sourceTree = "<group>"; };
 		72ECD6FBAC04C99AA3D43678 /* NewsfeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewsfeedView.swift; sourceTree = "<group>"; };
+		75060E4012B79724B49A95AE /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 		7FF589D07AA993D1D79701B8 /* SkillsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkillsView.swift; sourceTree = "<group>"; };
 		8FAB0794C568100FCE554A95 /* CommunityAppTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CommunityAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A8180B1BCB60DAD72A2D8870 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
@@ -106,8 +107,17 @@
 			children = (
 				17788E781216582E8D0E3386 /* CommunityApp */,
 				3BA24BAA118D074CBE4E7D75 /* CommunityAppTests */,
+				8216553DE661525EE671DE9B /* Config */,
 				6A67A88EBDBF6C27CFEF5C8B /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		8216553DE661525EE671DE9B /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				75060E4012B79724B49A95AE /* Base.xcconfig */,
+			);
+			path = Config;
 			sourceTree = "<group>";
 		};
 		8638679A218647A24A081408 /* Chats */ = {
@@ -220,7 +230,10 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					CB2A3DE24C075C671227D7D9 = {
-						DevelopmentTeam = "";
+						DevelopmentTeam = P5347KJ3BF;
+					};
+					D5EE3EB2FB4335BD30711060 = {
+						DevelopmentTeam = P5347KJ3BF;
 					};
 				};
 			};
@@ -285,6 +298,7 @@
 /* Begin XCBuildConfiguration section */
 		03AFDA0ADDAFB62EC7465DA8 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 75060E4012B79724B49A95AE /* Base.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -318,7 +332,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = P5347KJ3BF;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -349,6 +363,7 @@
 		};
 		172AC540A9FCBF6EA2310952 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 75060E4012B79724B49A95AE /* Base.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -382,7 +397,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = P5347KJ3BF;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -413,7 +428,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.communityapp.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hackatum.community.a08654.tests;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CommunityApp.app/CommunityApp";
@@ -429,7 +444,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.communityapp.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hackatum.community.a08654.tests;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CommunityApp.app/CommunityApp";
@@ -442,14 +457,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = CommunityApp/CommunityApp.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				DEVELOPMENT_TEAM = P5347KJ3BF;
 				INFOPLIST_FILE = CommunityApp/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = juliashackatumap;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.szuminska.julias;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hackatum.community.a08654;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -461,14 +474,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = CommunityApp/CommunityApp.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				DEVELOPMENT_TEAM = P5347KJ3BF;
 				INFOPLIST_FILE = CommunityApp/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = juliashackatumap;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.szuminska.julias;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hackatum.community.a08654;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};

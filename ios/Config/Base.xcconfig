@@ -1,0 +1,6 @@
+// Backend address used by the app. Default works in the iOS simulator.
+// `http:/$()/` is how a double slash is written in an .xcconfig (a bare // starts a comment).
+API_BASE_URL = http:/$()/localhost:8000
+
+// For a real iPhone, copy Local.xcconfig.example to Local.xcconfig (git-ignored) and put your Mac's address there.
+#include? "Local.xcconfig"

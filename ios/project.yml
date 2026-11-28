@@ -5,10 +5,12 @@ options:
     iOS: "17.0"
 settings:
   base:
-    # TODO(user): set your Apple developer team ID here (or in Xcode > Signing & Capabilities).
-    # Intentionally left empty.
-    DEVELOPMENT_TEAM: ""
+    # Apple developer team (already set in Xcode on this project). Kept here so `xcodegen generate` does not wipe it.
+    DEVELOPMENT_TEAM: "P5347KJ3BF"
     SWIFT_VERSION: "5.0"
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
 targets:
   CommunityApp:
     type: application
@@ -17,18 +19,19 @@ targets:
     settings:
       base:
         # TODO(user): replace with your own bundle identifier.
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.communityapp
+        PRODUCT_BUNDLE_IDENTIFIER: com.hackatum.community.a08654
     info:
       path: CommunityApp/Info.plist
       properties:
         CFBundleDisplayName: Community
         UILaunchScreen: {}
-        # Cleartext HTTP is allowed for localhost only (local backend development).
+        # Backend address, set in Config/Base.xcconfig (override in Config/Local.xcconfig).
+        APIBaseURL: $(API_BASE_URL)
+        # Plain http:// is allowed only for local-network hosts (localhost, *.local) so the simulator can use
+        # http://localhost:8000. A real iPhone uses an https:// tunnel address (see README).
         NSAppTransportSecurity:
-          NSExceptionDomains:
-            localhost:
-              NSExceptionAllowsInsecureHTTPLoads: true
-              NSIncludesSubdomains: false
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Community connects to the backend running on your computer during development.
     entitlements:
       path: CommunityApp/CommunityApp.entitlements
       properties:
@@ -42,7 +45,7 @@ targets:
       - target: CommunityApp
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.communityapp.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.hackatum.community.a08654.tests
 schemes:
   CommunityApp:
     build:

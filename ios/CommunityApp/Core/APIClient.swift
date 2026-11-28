@@ -1,8 +1,18 @@
 import Foundation
 
-enum APIError: Error {
+enum APIError: Error, LocalizedError {
     case invalidResponse
     case http(status: Int, body: Data)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidResponse:
+            return "The server sent an unexpected response."
+        case .http(let status, let body):
+            let detail = String(data: body, encoding: .utf8) ?? ""
+            return "Server error \(status). \(detail)"
+        }
+    }
 }
 
 /// Empty payload for endpoints that return 204 No Content.

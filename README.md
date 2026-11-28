@@ -55,9 +55,23 @@ Then open `ios/CommunityApp.xcodeproj` and:
   (`PRODUCT_BUNDLE_IDENTIFIER`) in `ios/project.yml`, and regenerate. The bundle ID must equal
   `APPLE_BUNDLE_ID`.
 - Enable the Sign in with Apple capability for your team in Xcode.
-- `AppConfig.baseURL` (`ios/CommunityApp/Core/AppConfig.swift`) is `http://localhost:8000`, which
-  only works in the simulator. For a physical device, set it to your Mac's LAN address and change
-  the App Transport Security exception in `ios/project.yml` (currently `localhost` only) to that host.
+
+### Running on a real iPhone
+
+The app reads the backend address from `API_BASE_URL` (`ios/Config/Base.xcconfig`, default
+`http://localhost:8000`, which only works in the simulator). On a real phone `localhost` is the phone
+itself, so:
+
+University Wi-Fi (eduroam) blocks the phone from reaching the Mac directly and iOS blocks plain `http://`,
+so use a free HTTPS tunnel:
+
+1. `brew install cloudflared`, then `cloudflared tunnel --url http://localhost:8000` and leave it running.
+   It prints an address like `https://something.trycloudflare.com` (it changes every time you start it,
+   and anyone who has it can reach your dev backend while it runs).
+2. `cp ios/Config/Local.xcconfig.example ios/Config/Local.xcconfig` and put that address in it.
+   `Local.xcconfig` is git-ignored.
+3. Check: `curl https://something.trycloudflare.com/health` returns `{"status":"ok"}`.
+4. In Xcode: Clean (Cmd+Shift+K), then Run on the phone.
 
 ## Layout
 

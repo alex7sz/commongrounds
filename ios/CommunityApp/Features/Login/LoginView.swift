@@ -39,6 +39,8 @@ struct LoginView: View {
             Task {
                 do {
                     try await auth.signIn(identityToken: token, name: name.isEmpty ? nil : name)
+                } catch let error as URLError {
+                    errorMessage = "Can't reach the server at \(AppConfig.baseURL.absoluteString) (\(error.localizedDescription)). Is the backend running and is the phone on the same Wi-Fi?"
                 } catch {
                     errorMessage = "Sign in failed: \(error.localizedDescription)"
                 }
