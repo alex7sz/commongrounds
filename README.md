@@ -62,6 +62,17 @@ Run it from the repo root with the stack up.
 cd ios && xcodegen generate
 ```
 
+### UI prototype (mock data)
+
+The app currently runs the high-fidelity UI prototype on **mock data**. Only Sign in with Apple talks to
+the backend; every other screen reads from `ios/CommunityApp/Mock/` (`Store.swift`, `MockData.swift`).
+Connecting the screens to the API means replacing the `Store` methods there, the views stay as they are.
+
+- Design tokens (colors for light/dark, Geist font): `ios/CommunityApp/Design/Theme.swift`
+- Domain types the screens use: `ios/CommunityApp/Domain/DomainModels.swift`
+- The email form on the login screen is UI only (marked `TODO(backend)`) and opens the app with mock data.
+- Placeholder photos and map data (OpenStreetMap, ODbL): see `docs/photo-credits.md`.
+
 Then open `ios/CommunityApp.xcodeproj` and:
 
 - Set your Apple developer team (`DEVELOPMENT_TEAM`) and your bundle ID

@@ -12,15 +12,31 @@
 		2272E59789B8FE0299FB41BE /* AuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DA427A51F6CAECA7B110A8F /* AuthStore.swift */; };
 		2A3561CFD645BF2118E72B8B /* ChatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D0191FB0DE65A1EC80A243B /* ChatsView.swift */; };
 		2A8351934E0F5D3D6E9A3A4B /* SkillsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FF589D07AA993D1D79701B8 /* SkillsView.swift */; };
+		2DE754DD334BA49E12E2626D /* CommunityFinderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27CE9FDE8EF96243E38EF4AE /* CommunityFinderView.swift */; };
+		38CDD23E23C6B76EFA63AD82 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A80CF7020D21D395FCEFBB2 /* Theme.swift */; };
 		42FAB8DF1599FE70C7C23302 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA44C435F84E02033C25CEB2 /* APIClient.swift */; };
 		4504E809D831A1657363B538 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8180B1BCB60DAD72A2D8870 /* AppConfig.swift */; };
 		51F8696B521D62FD42BFFB71 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B078A2D099B01A1542D67612 /* LoginView.swift */; };
+		52BBAB37FA5F1E4225F43D83 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 204C75E7C2356C0F954F1BFE /* Store.swift */; };
+		57F63C211FA9A625EF16D730 /* Geist-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 344A45C3C8691FA9C1F76434 /* Geist-SemiBold.ttf */; };
 		63246E910DE793CA2CE4FE3A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AE77930519E413126175AD01 /* Assets.xcassets */; };
+		679BC8F9B11365C33701436B /* Geist-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E5CD21EC6A48DA748B724C72 /* Geist-ExtraBold.ttf */; };
+		6C415AA967EE9E2B11D31B09 /* CityBoundaries.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D45A3F9C8FFC2C274352E24 /* CityBoundaries.swift */; };
+		7F52ECDBD7EC71676E9FC118 /* DomainModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1153C8D696A656B976F1E0DA /* DomainModels.swift */; };
 		7F6FD2275D272E19D97D12AB /* EventsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13CFA27283A3BA3F56AF0015 /* EventsView.swift */; };
+		8A3BD23A3A08F235C714D991 /* MockData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 942177AA3240A600C64E8241 /* MockData.swift */; };
 		8A4EA1C54B0A5751730EBD2E /* ResourcesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D20EC2743FC510F5D53E6D /* ResourcesView.swift */; };
-		A42357EC5119FFEC37C0B49A /* CommunitiesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7BCE8D971796A027268FB6 /* CommunitiesView.swift */; };
+		9964C19DE113A512D5F71FF7 /* Geist-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9864CA98A608C07D0C71D97A /* Geist-Medium.ttf */; };
+		9AE71301D71F73ABD03C44C6 /* Geist-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 947AFECD27468FC1F18000F4 /* Geist-Bold.ttf */; };
+		9C4C04A9255A34457581A2E3 /* DistrictBoundaries.swift in Sources */ = {isa = PBXBuildFile; fileRef = 613F767C9BA88603E12D2730 /* DistrictBoundaries.swift */; };
+		A0F6B56AEFFA3B9F706A1473 /* TopHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F504A4999636C8DB23315B2 /* TopHeader.swift */; };
+		ACFB8D8E99B4AE823ACF03D6 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34DC50B2AB77B177C3D7E864 /* Components.swift */; };
+		AED5CFD768AE18EAF3ED8054 /* CreateCommunityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A67EC2CB020483038D0BB26B /* CreateCommunityView.swift */; };
 		B70A5BE9F56AF09A80D640FF /* CommunityAppApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10E63048964E943AFCCD573 /* CommunityAppApp.swift */; };
 		DE765BBCDECCDCF5A369A6E8 /* APIClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4E5B43333D7A23CF2CBD682 /* APIClientTests.swift */; };
+		EF65EB2DB0FBE04CC62D727F /* LocationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = F36F7AA561F64788BB5E563E /* LocationProvider.swift */; };
+		F8E2A9DCCCA4F30237B6EA79 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35435203DEB6D22C3558E71B /* ProfileView.swift */; };
+		F93E00C0DB377DB99F90BBF2 /* Geist-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BA216B2B2D7EC5F4DF76B5F8 /* Geist-Regular.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -34,26 +50,42 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		1153C8D696A656B976F1E0DA /* DomainModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainModels.swift; sourceTree = "<group>"; };
 		13CFA27283A3BA3F56AF0015 /* EventsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventsView.swift; sourceTree = "<group>"; };
+		204C75E7C2356C0F954F1BFE /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
+		27CE9FDE8EF96243E38EF4AE /* CommunityFinderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityFinderView.swift; sourceTree = "<group>"; };
 		2FCBA66435649E5916C06A3D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		32FB3C6E38542308D16C88EF /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		344A45C3C8691FA9C1F76434 /* Geist-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Geist-SemiBold.ttf"; sourceTree = "<group>"; };
+		34DC50B2AB77B177C3D7E864 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		35435203DEB6D22C3558E71B /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		3D0191FB0DE65A1EC80A243B /* ChatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatsView.swift; sourceTree = "<group>"; };
 		4B80F98EC566247C8AFDF57F /* CommunityApp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CommunityApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		613F767C9BA88603E12D2730 /* DistrictBoundaries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DistrictBoundaries.swift; sourceTree = "<group>"; };
 		69CB009FB9FF5DD9FD4D4C86 /* CommunityApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CommunityApp.entitlements; sourceTree = "<group>"; };
+		6A80CF7020D21D395FCEFBB2 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		6D45A3F9C8FFC2C274352E24 /* CityBoundaries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityBoundaries.swift; sourceTree = "<group>"; };
 		6DA427A51F6CAECA7B110A8F /* AuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthStore.swift; sourceTree = "<group>"; };
 		72D6A42CD2F5A15215E8B2CD /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		72ECD6FBAC04C99AA3D43678 /* NewsfeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewsfeedView.swift; sourceTree = "<group>"; };
 		75060E4012B79724B49A95AE /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 		7FF589D07AA993D1D79701B8 /* SkillsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkillsView.swift; sourceTree = "<group>"; };
 		8FAB0794C568100FCE554A95 /* CommunityAppTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CommunityAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		942177AA3240A600C64E8241 /* MockData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockData.swift; sourceTree = "<group>"; };
+		947AFECD27468FC1F18000F4 /* Geist-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Geist-Bold.ttf"; sourceTree = "<group>"; };
+		9864CA98A608C07D0C71D97A /* Geist-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Geist-Medium.ttf"; sourceTree = "<group>"; };
+		9F504A4999636C8DB23315B2 /* TopHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopHeader.swift; sourceTree = "<group>"; };
+		A67EC2CB020483038D0BB26B /* CreateCommunityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateCommunityView.swift; sourceTree = "<group>"; };
 		A8180B1BCB60DAD72A2D8870 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 		AE77930519E413126175AD01 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		AE7BCE8D971796A027268FB6 /* CommunitiesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunitiesView.swift; sourceTree = "<group>"; };
 		B078A2D099B01A1542D67612 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		B3D20EC2743FC510F5D53E6D /* ResourcesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResourcesView.swift; sourceTree = "<group>"; };
+		BA216B2B2D7EC5F4DF76B5F8 /* Geist-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Geist-Regular.ttf"; sourceTree = "<group>"; };
 		BA44C435F84E02033C25CEB2 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
 		E4E5B43333D7A23CF2CBD682 /* APIClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClientTests.swift; sourceTree = "<group>"; };
+		E5CD21EC6A48DA748B724C72 /* Geist-ExtraBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Geist-ExtraBold.ttf"; sourceTree = "<group>"; };
 		F10E63048964E943AFCCD573 /* CommunityAppApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityAppApp.swift; sourceTree = "<group>"; };
+		F36F7AA561F64788BB5E563E /* LocationProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationProvider.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -63,6 +95,7 @@
 				BA44C435F84E02033C25CEB2 /* APIClient.swift */,
 				A8180B1BCB60DAD72A2D8870 /* AppConfig.swift */,
 				6DA427A51F6CAECA7B110A8F /* AuthStore.swift */,
+				F36F7AA561F64788BB5E563E /* LocationProvider.swift */,
 				32FB3C6E38542308D16C88EF /* Models.swift */,
 			);
 			path = Core;
@@ -84,7 +117,11 @@
 				F10E63048964E943AFCCD573 /* CommunityAppApp.swift */,
 				2FCBA66435649E5916C06A3D /* Info.plist */,
 				0AEAC444CC0F87466726C6E6 /* Core */,
+				86349A70E01BEB3415BBF791 /* Design */,
+				8D1351FDFC5CEF49CC0D80FA /* Domain */,
 				AA31A51E0B6B5A442B3545B5 /* Features */,
+				B80F51939790E7D4EDB4EBD8 /* Mock */,
+				BDD9365654A1E66D4955C67F /* Resources */,
 			);
 			path = CommunityApp;
 			sourceTree = "<group>";
@@ -125,12 +162,41 @@
 			path = Config;
 			sourceTree = "<group>";
 		};
+		86349A70E01BEB3415BBF791 /* Design */ = {
+			isa = PBXGroup;
+			children = (
+				34DC50B2AB77B177C3D7E864 /* Components.swift */,
+				6A80CF7020D21D395FCEFBB2 /* Theme.swift */,
+			);
+			path = Design;
+			sourceTree = "<group>";
+		};
 		8638679A218647A24A081408 /* Chats */ = {
 			isa = PBXGroup;
 			children = (
 				3D0191FB0DE65A1EC80A243B /* ChatsView.swift */,
 			);
 			path = Chats;
+			sourceTree = "<group>";
+		};
+		8D1351FDFC5CEF49CC0D80FA /* Domain */ = {
+			isa = PBXGroup;
+			children = (
+				1153C8D696A656B976F1E0DA /* DomainModels.swift */,
+			);
+			path = Domain;
+			sourceTree = "<group>";
+		};
+		944EF2E2FF2304718549319D /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				947AFECD27468FC1F18000F4 /* Geist-Bold.ttf */,
+				E5CD21EC6A48DA748B724C72 /* Geist-ExtraBold.ttf */,
+				9864CA98A608C07D0C71D97A /* Geist-Medium.ttf */,
+				BA216B2B2D7EC5F4DF76B5F8 /* Geist-Regular.ttf */,
+				344A45C3C8691FA9C1F76434 /* Geist-SemiBold.ttf */,
+			);
+			path = Fonts;
 			sourceTree = "<group>";
 		};
 		A0BA41985387DA190B29095F /* Events */ = {
@@ -155,6 +221,17 @@
 			path = Features;
 			sourceTree = "<group>";
 		};
+		B80F51939790E7D4EDB4EBD8 /* Mock */ = {
+			isa = PBXGroup;
+			children = (
+				6D45A3F9C8FFC2C274352E24 /* CityBoundaries.swift */,
+				613F767C9BA88603E12D2730 /* DistrictBoundaries.swift */,
+				942177AA3240A600C64E8241 /* MockData.swift */,
+				204C75E7C2356C0F954F1BFE /* Store.swift */,
+			);
+			path = Mock;
+			sourceTree = "<group>";
+		};
 		BA9900C4826457B13750BD02 /* Skills */ = {
 			isa = PBXGroup;
 			children = (
@@ -163,10 +240,21 @@
 			path = Skills;
 			sourceTree = "<group>";
 		};
+		BDD9365654A1E66D4955C67F /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				944EF2E2FF2304718549319D /* Fonts */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 		C3B7110C5EAC507AAE0F8F1D /* Communities */ = {
 			isa = PBXGroup;
 			children = (
-				AE7BCE8D971796A027268FB6 /* CommunitiesView.swift */,
+				27CE9FDE8EF96243E38EF4AE /* CommunityFinderView.swift */,
+				A67EC2CB020483038D0BB26B /* CreateCommunityView.swift */,
+				35435203DEB6D22C3558E71B /* ProfileView.swift */,
+				9F504A4999636C8DB23315B2 /* TopHeader.swift */,
 			);
 			path = Communities;
 			sourceTree = "<group>";
@@ -270,6 +358,11 @@
 			buildActionMask = 2147483647;
 			files = (
 				63246E910DE793CA2CE4FE3A /* Assets.xcassets in Resources */,
+				9AE71301D71F73ABD03C44C6 /* Geist-Bold.ttf in Resources */,
+				679BC8F9B11365C33701436B /* Geist-ExtraBold.ttf in Resources */,
+				9964C19DE113A512D5F71FF7 /* Geist-Medium.ttf in Resources */,
+				F93E00C0DB377DB99F90BBF2 /* Geist-Regular.ttf in Resources */,
+				57F63C211FA9A625EF16D730 /* Geist-SemiBold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -284,14 +377,25 @@
 				4504E809D831A1657363B538 /* AppConfig.swift in Sources */,
 				2272E59789B8FE0299FB41BE /* AuthStore.swift in Sources */,
 				2A3561CFD645BF2118E72B8B /* ChatsView.swift in Sources */,
-				A42357EC5119FFEC37C0B49A /* CommunitiesView.swift in Sources */,
+				6C415AA967EE9E2B11D31B09 /* CityBoundaries.swift in Sources */,
 				B70A5BE9F56AF09A80D640FF /* CommunityAppApp.swift in Sources */,
+				2DE754DD334BA49E12E2626D /* CommunityFinderView.swift in Sources */,
+				ACFB8D8E99B4AE823ACF03D6 /* Components.swift in Sources */,
+				AED5CFD768AE18EAF3ED8054 /* CreateCommunityView.swift in Sources */,
+				9C4C04A9255A34457581A2E3 /* DistrictBoundaries.swift in Sources */,
+				7F52ECDBD7EC71676E9FC118 /* DomainModels.swift in Sources */,
 				7F6FD2275D272E19D97D12AB /* EventsView.swift in Sources */,
+				EF65EB2DB0FBE04CC62D727F /* LocationProvider.swift in Sources */,
 				51F8696B521D62FD42BFFB71 /* LoginView.swift in Sources */,
+				8A3BD23A3A08F235C714D991 /* MockData.swift in Sources */,
 				1BBEEA5DAE601FAF6877253D /* Models.swift in Sources */,
 				1B7B9B23EAD996B39ADAC4D2 /* NewsfeedView.swift in Sources */,
+				F8E2A9DCCCA4F30237B6EA79 /* ProfileView.swift in Sources */,
 				8A4EA1C54B0A5751730EBD2E /* ResourcesView.swift in Sources */,
 				2A8351934E0F5D3D6E9A3A4B /* SkillsView.swift in Sources */,
+				52BBAB37FA5F1E4225F43D83 /* Store.swift in Sources */,
+				38CDD23E23C6B76EFA63AD82 /* Theme.swift in Sources */,
+				A0F6B56AEFFA3B9F706A1473 /* TopHeader.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -441,6 +545,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -457,6 +562,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -473,6 +579,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CommunityApp/CommunityApp.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Automatic;
@@ -491,6 +598,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CommunityApp/CommunityApp.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;

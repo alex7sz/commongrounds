@@ -23,6 +23,7 @@ targets:
         # iPhone only. Supporting iPad would require all interface orientations (App Store validation).
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
       configs:
         # XcodeGen defaults to "iPhone Developer" for every config, which makes TestFlight archives fail with
         # error 90035 (invalid signature). Release must be signed with a distribution certificate.
@@ -33,7 +34,9 @@ targets:
     info:
       path: CommunityApp/Info.plist
       properties:
-        CFBundleDisplayName: Community
+        CFBundleDisplayName: Common Ground
+        # Map in the community finder centers on where the user is.
+        NSLocationWhenInUseUsageDescription: Common Ground shows communities and events near you.
         UILaunchScreen: {}
         # Backend address, set in Config/Base.xcconfig (override in Config/Local.xcconfig).
         APIBaseURL: $(API_BASE_URL)
@@ -56,6 +59,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.szuminska.commonground.tests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   CommunityApp:
     build:
