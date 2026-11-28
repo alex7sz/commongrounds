@@ -21,3 +21,18 @@ services:
     volumes:
       - ./db/migrations:/flyway/sql:ro
     command: -url=jdbc:postgresql://db:5432/app -user=app -password=app -connectRetries=10 migrate
+
+  backend:
+    build: ./backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://app:app@db:5432/app
+      JWT_SECRET: ${JWT_SECRET:-change-me}
+      APPLE_BUNDLE_ID: ${APPLE_BUNDLE_ID:-com.example.community}
+    depends_on:
+      flyway:
+        condition: service_completed_successfully
+    ports:
+      - "8000:8000"
