@@ -33,6 +33,8 @@ Postgres/PostGIS, deployed on Google Cloud (Cloud Run + Cloud SQL).
   added to `ios/CommonGrounds.xcodeproj` (`cd ios && xcodegen generate`, `project.yml` is the source).
 - Never set `DEV_LOGIN=1` in the cloud. The cloud DB holds the demo seed on purpose (team decision for the
   hackathon demo); re-running it there is harmless (idempotent), but ask before writing anything else to it.
+- Keys and certificates (APNs `.p8`, etc.) live only in the git-ignored `secrets/` folder locally and in
+  Secret Manager in the cloud. Never print them, never commit them.
 - Commit or push only when asked.
 
 ## Keep this harness up to date

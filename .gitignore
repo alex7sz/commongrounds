@@ -1,8 +1,13 @@
 .superpowers/
 .claude/worktrees/
 
-# Secrets
+# Secrets: keys live in secrets/ (never committed); the cloud reads them from Secret Manager
 .env
+secrets/
+*.p8
+*.p12
+*.pem
+*.mobileprovision
 
 # Python
 __pycache__/
