@@ -20,6 +20,10 @@ def login_with_apple(body: AppleLoginIn, session: Session = Depends(get_session)
         session.add(user)
         session.commit()
         session.refresh(user)
+    elif body.name and not user.name:
+        # Apple sends the name only on the first authorization; keep it if an earlier login came without one.
+        user.name = body.name
+        session.commit()
     return TokenOut(access_token=auth.create_access_token(user.id), user_id=user.id)
 
 

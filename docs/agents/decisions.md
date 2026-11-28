@@ -3,6 +3,13 @@
 Newest first. Each entry: what was decided, by whom (team = product owner's call, agent = agent's call
 that the team can override), and why. When a decision is reversed, edit or delete its entry.
 
+## 2026-11-28: demo data in the cloud
+Team: the cloud database was loaded with `db/seed/dev.sql` so the hackathon demo is not empty. Real users
+join the seeded communities like any other. Remove the seed rows (ids starting `5eed0000-`) before a real launch.
+
+Agent: a login that brings an Apple name fills in a missing user name (Apple sends it only on the first
+authorization); an existing name is never overwritten.
+
 ## 2026-11-28: end-to-end connection (V4)
 Team:
 1. **Newsfeed = posted events.** An event that took place can (not must) be posted by its organizer with a

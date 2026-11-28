@@ -31,7 +31,8 @@ Postgres/PostGIS, deployed on Google Cloud (Cloud Run + Cloud SQL).
 - **iOS:** views only talk to `Store` (`ios/CommunityApp/Mock/Store.swift`); backend calls and mapping
   live in `Core/Backend.swift`. Keep the mock path (email preview) working. A new Swift file must be
   added to `ios/CommunityApp.xcodeproj` (`cd ios && xcodegen generate`, `project.yml` is the source).
-- Never set `DEV_LOGIN=1` in the cloud. Never run `db/seed/dev.sql` against the cloud database.
+- Never set `DEV_LOGIN=1` in the cloud. The cloud DB holds the demo seed on purpose (team decision for the
+  hackathon demo); re-running it there is harmless (idempotent), but ask before writing anything else to it.
 - Commit or push only when asked.
 
 ## Keep this harness up to date
