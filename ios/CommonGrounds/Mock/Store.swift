@@ -43,6 +43,8 @@ final class Store {
     var wanted = MockData.wanted
     var offers = MockData.offers
     var chats = MockData.chats
+    /// Chats hidden by this user on this device. The backend keeps durable chat history.
+    var hiddenChatIDs: Set<String> = []
     var impactTags = ImpactMetric.defaults
     var typingUserIDs: Set<String> = []
     /// Set when leaving a community was refused because I am its only admin; the finder explains what to do.
@@ -272,7 +274,7 @@ final class Store {
                             type: type, attendeeIDs: [meID], chatID: chatID))
         chats.insert(Chat(id: chatID, title: title, subtitle: "Event chat", kind: .event, communityID: communityID, memberIDs: [meID],
                           messages: [Message(senderID: meID, text: "Welcome! Use this chat to coordinate. 👋", date: Date())],
-                          symbol: type.symbol, tint: type.gradient.0), at: 0)
+                          symbol: type.symbol, tint: type.gradient.0, originID: id), at: 0)
         show("Event created")
     }
 
@@ -301,12 +303,12 @@ final class Store {
         if let oid = draftOfferID, id == "chat-\(oid)-\(meID)", let o = offers.first(where: { $0.id == oid }) {
             return Chat(id: id, title: o.title, subtitle: "with \(user(o.ownerID).firstName)", kind: .offered,
                         communityID: o.communityID, memberIDs: [meID, o.ownerID], messages: [],
-                        symbol: o.category.symbol, tint: o.category.gradient.0, offerID: oid, askerID: meID)
+                        symbol: o.category.symbol, tint: o.category.gradient.0, originID: oid, offerID: oid, askerID: meID)
         }
         guard let sid = draftHelpRequestID, id == "chat-\(sid)-\(meID)", let s = wanted.first(where: { $0.id == sid }) else { return nil }
         return Chat(id: id, title: s.title, subtitle: "with \(user(s.requesterID).firstName)", kind: .wanted,
                     communityID: s.communityID, memberIDs: [meID, s.requesterID], messages: [],
-                    symbol: s.category.symbol, tint: s.category.tint, helpID: sid, helperID: meID)
+                    symbol: s.category.symbol, tint: s.category.tint, originID: sid, helpID: sid, helperID: meID)
     }
     private func commitDraft(_ id: String) {
         if let d = draftChat(id), let oid = d.offerID, let i = offers.firstIndex(where: { $0.id == oid }) {
@@ -482,6 +484,15 @@ final class Store {
         }
     }
 
+    /// Removes a chat from this device's inbox. It does not delete the shared conversation for other members.
+    func deleteChat(_ id: String) {
+        chats.removeAll { $0.id == id }
+        hiddenChatIDs.insert(id)
+        UserDefaults.standard.set(Array(hiddenChatIDs), forKey: "hidden.chat.ids")
+        if chatPath.contains(id) { chatPath.removeAll { $0 == id } }
+        show("Chat deleted")
+    }
+
     /// Private chat with another user, e.g. an event's organizer.
     func openDirectChat(with userID: String) {
         guard userID != meID else { return }
@@ -551,6 +562,7 @@ extension Store {
 
     func loadProfile() {
         let d = UserDefaults.standard
+        hiddenChatIDs = Set(d.stringArray(forKey: "hidden.chat.ids") ?? [])
         if let name = d.string(forKey: "profile.name"), !name.isEmpty, let i = users.firstIndex(where: { $0.id == meID }) { users[i].name = name }
         if let bio = d.string(forKey: "profile.bio") { self.bio = bio }
         if let list = d.stringArray(forKey: "profile.interests") { interests = list }

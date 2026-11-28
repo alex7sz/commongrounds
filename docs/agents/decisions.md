@@ -33,6 +33,9 @@ Verification and password-reset tokens are stored only as SHA-256 hashes, expire
 uses generic SMTP configuration (`SMTP_*`, `EMAIL_FROM`); local `DEV_LOGIN=1` may expose reset tokens for testing,
 but production responses never expose them.
 
+## 2026-11-28: chat origin navigation
+Agent: chats show a compact tappable origin card that opens the originating event, wanted request, offer, or community detail view; direct chats have no origin card. `Chat` carries the origin ID from existing API metadata so navigation does not depend on matching titles. The chat list can be filtered by conversation type alongside search, and swipe-delete hides a chat locally without deleting shared history for other members.
+
 ## 2026-11-28: demo data in the cloud
 Team: the cloud database was loaded with `db/seed/dev.sql` so the hackathon demo is not empty. Real users
 join the seeded communities like any other. Remove the seed rows (ids starting `5eed0000-`) before a real launch.
