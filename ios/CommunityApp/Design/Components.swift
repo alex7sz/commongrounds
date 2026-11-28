@@ -1,15 +1,23 @@
 import SwiftUI
 
 struct AvatarView: View {
+    @Environment(Store.self) private var store
     let user: User
     var size: CGFloat = 32
     var body: some View {
-        Text(user.initials)
-            .font(.app(size * 0.38, .semibold))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(user.tint.gradient, in: Circle())
-            .overlay(Circle().stroke(Palette.surface, lineWidth: 2))
+        Group {
+            if user.id == store.meID, let photo = store.profileImage {
+                Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill()).clipShape(Circle())
+                    .frame(width: size, height: size)
+            } else {
+                Text(user.initials)
+                    .font(.app(size * 0.38, .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: size, height: size)
+                    .background(user.tint.gradient, in: Circle())
+            }
+        }
+        .overlay(Circle().stroke(Palette.surface, lineWidth: 2))
     }
 }
 
@@ -170,11 +178,12 @@ struct EmptyState: View {
 }
 
 extension View {
-    func card(padding: CGFloat = 0) -> some View {
+    /// Default radius 24 matches the big cards (events, offers). Small cards use 16, like buttons.
+    func card(padding: CGFloat = 0, radius: CGFloat = 24) -> some View {
         self.padding(padding)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Palette.line, lineWidth: 1))
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Palette.line, lineWidth: 1))
             .shadow(color: .black.opacity(0.05), radius: 10, y: 3)
     }
     func fieldStyle() -> some View {

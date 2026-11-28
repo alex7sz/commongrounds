@@ -8,6 +8,14 @@ final class Store {
     var emailPreviewSession = false
     /// First-run flow after sign-up (interests, location, communities). While true the app shows `OnboardingView`.
     var onboardingPending = false
+    /// Profile page, shown over the whole app (not a sheet, and independent of which tab's navigation stack is active).
+    var showProfile = false
+    var showEditProfile = false
+    /// Profile picture, kept on the device (Documents/profile.jpg). Not synced to the backend yet.
+    var profileImage: UIImage?
+    /// Shown on the profile; set during onboarding (mock default so the demo profile is not empty).
+    var interests: [String] = ["Clean-ups & nature", "Cycling", "Gardening"]
+    var bio = "Always up for a clean-up, and a coffee afterwards."
     /// Search origin for nearby communities and events. Set during onboarding, defaults to central Munich.
     var origin = AppConfig.defaultLocation
     var tab: AppTab = .feed
@@ -40,6 +48,8 @@ final class Store {
     @ObservationIgnored var lastMessageAt: [String: Date] = [:]
     @ObservationIgnored var refreshTask: Task<Void, Never>?
     @ObservationIgnored var pollTask: Task<Void, Never>?
+
+    init() { loadProfile() }
 
     // MARK: Lookups
     var me: User { user(meID) }
@@ -437,6 +447,7 @@ extension Store {
 
     /// Starts the first-run flow. In mock mode the demo user starts with no communities, so the flow fills the app.
     func beginOnboarding() {
+        interests = []; bio = ""
         if !isLive { joined = []; selected = [] }
         onboardingPending = true
     }
@@ -450,8 +461,9 @@ extension Store {
         else if !joined.isEmpty, !done { UserDefaults.standard.set(true, forKey: onboardedKey) }
     }
 
-    func finishOnboarding(joining ids: [String], origin newOrigin: (lat: Double, lon: Double)) {
+    func finishOnboarding(joining ids: [String], origin newOrigin: (lat: Double, lon: Double), interests picked: [String] = []) {
         origin = newOrigin
+        interests = picked
         for id in ids where !isJoined(id) {
             if isLive { perform { try await $0.send("/communities/\(self.serverID(community: id))/join") } }
             else { joined.append(id) }
@@ -460,5 +472,33 @@ extension Store {
         tab = .feed
         onboardingPending = false
         show("Welcome to Common Ground!")
+    }
+}
+
+// MARK: - Profile editing (stored on the device)
+extension Store {
+    private var photoURL: URL { URL.documentsDirectory.appending(path: "profile.jpg") }
+
+    func loadProfile() {
+        let d = UserDefaults.standard
+        if let name = d.string(forKey: "profile.name"), !name.isEmpty, let i = users.firstIndex(where: { $0.id == meID }) { users[i].name = name }
+        if let bio = d.string(forKey: "profile.bio") { self.bio = bio }
+        if let list = d.stringArray(forKey: "profile.interests") { interests = list }
+        if let data = try? Data(contentsOf: photoURL) { profileImage = UIImage(data: data) }
+    }
+
+    func updateProfile(name: String, bio newBio: String, interests newInterests: [String], image: UIImage?, removeImage: Bool) {
+        let d = UserDefaults.standard
+        if let i = users.firstIndex(where: { $0.id == meID }) { users[i].name = name }
+        bio = newBio; interests = newInterests
+        d.set(name, forKey: "profile.name"); d.set(newBio, forKey: "profile.bio"); d.set(newInterests, forKey: "profile.interests")
+        if let image {
+            profileImage = image
+            if let data = image.jpegData(compressionQuality: 0.85) { try? data.write(to: photoURL) }
+        } else if removeImage {
+            profileImage = nil
+            try? FileManager.default.removeItem(at: photoURL)
+        }
+        show("Profile saved")
     }
 }

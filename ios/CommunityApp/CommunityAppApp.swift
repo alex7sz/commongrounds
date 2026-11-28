@@ -39,6 +39,14 @@ struct RootView: View {
                     AppTabBar()
                 }
                 .transition(.opacity)
+                .overlay {
+                    if store.showProfile {
+                        ProfileView().transition(.move(edge: .trailing))
+                    }
+                    if store.showEditProfile {
+                        EditProfileView().transition(.move(edge: .bottom)).zIndex(3)
+                    }
+                }
             } else {
                 LoginView().transition(.opacity)
             }
@@ -75,6 +83,8 @@ struct RootView: View {
             // `-forceOnboarding YES` opens the first-run flow right away (simulator / demos).
             // `-mockSession YES` signs into the mock data directly
             if UserDefaults.standard.bool(forKey: "mockSession") { store.emailPreviewSession = true }
+            if UserDefaults.standard.bool(forKey: "openProfile") { store.showProfile = true }
+            if UserDefaults.standard.bool(forKey: "openEditProfile") { store.showEditProfile = true }
             if UserDefaults.standard.bool(forKey: "forceOnboarding") {
                 store.beginOnboarding()
                 store.emailPreviewSession = true

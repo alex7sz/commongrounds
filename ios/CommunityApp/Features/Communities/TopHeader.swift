@@ -5,7 +5,6 @@ import MapKit
 
 struct TopHeader: View {
     @Environment(Store.self) private var store
-    @State private var showProfile = false
     @State private var showFinder = false
 
     var body: some View {
@@ -18,7 +17,7 @@ struct TopHeader: View {
                 }
                 HStack {
                     Spacer()
-                    Button { showProfile = true } label: { AvatarView(user: store.me, size: 36) }.buttonStyle(.plain)
+                    Button { withAnimation(.snappy(duration: 0.3)) { store.showProfile = true } } label: { AvatarView(user: store.me, size: 36) }.buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 16)
@@ -32,10 +31,6 @@ struct TopHeader: View {
                 .ignoresSafeArea(edges: .top)
         }
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
-        #if DEBUG
-        .task { if UserDefaults.standard.bool(forKey: "openProfile") { showProfile = true } }
-        #endif
-        .navigationDestination(isPresented: $showProfile) { ProfileView() }
         .sheet(isPresented: $showFinder) { CommunityFinderView() }
     }
 

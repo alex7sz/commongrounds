@@ -509,6 +509,7 @@ struct OnboardingView: View {
 
     private func finish() {
         let o = center
-        store.finishOnboarding(joining: suggestions.map(\.id).filter { picked.contains($0) }, origin: (lat: o.latitude, lon: o.longitude))
+        store.finishOnboarding(joining: suggestions.map(\.id).filter { picked.contains($0) }, origin: (lat: o.latitude, lon: o.longitude),
+                               interests: Interest.allCases.filter { interests.contains($0) }.map(\.rawValue))
     }
 }
