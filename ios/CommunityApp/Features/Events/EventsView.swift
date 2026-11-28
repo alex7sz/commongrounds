@@ -175,70 +175,79 @@ struct EventCard: View {
     var body: some View {
         if let e = store.event(eventID) {
             let going = e.attendeeIDs.contains(store.meID)
-            NavigationLink(value: e.id) {
-                VStack(alignment: .leading, spacing: 0) {
-                    ZStack {
-                        FilledImage(name: e.coverName)
-                        LinearGradient(colors: [.black.opacity(0.35), .clear, .black.opacity(0.15)], startPoint: .top, endPoint: .bottom)
-                        VStack {
-                            HStack(alignment: .top) {
-                                VStack(spacing: 0) {
-                                    Text(e.date.dayNumber).font(.app(22, .heavy))
-                                    Text(e.date.monthShort).font(.app(11, .bold))
+            // The card is two siblings: the tappable top (opens the event) and the bottom row with the
+            // Join button, which is NOT inside the NavigationLink, so a tap there can never open the event.
+            VStack(alignment: .leading, spacing: 0) {
+                NavigationLink(value: e.id) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ZStack {
+                            FilledImage(name: e.coverName)
+                            LinearGradient(colors: [.black.opacity(0.35), .clear, .black.opacity(0.15)], startPoint: .top, endPoint: .bottom)
+                            VStack {
+                                HStack(alignment: .top) {
+                                    VStack(spacing: 0) {
+                                        Text(e.date.dayNumber).font(.app(22, .heavy))
+                                        Text(e.date.monthShort).font(.app(11, .bold))
+                                    }
+                                    .foregroundStyle(.black).frame(width: 52, height: 52)
+                                    .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    Spacer()
                                 }
-                                .foregroundStyle(.black).frame(width: 52, height: 52)
-                                .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                                 Spacer()
                             }
-                            Spacer()
+                            .padding(12)
                         }
-                        .padding(12)
-                    }
-                    .frame(height: 140)
+                        .frame(height: 140)
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(e.title).font(.app(18, .bold)).foregroundStyle(Palette.ink)
-                            .multilineTextAlignment(.leading)
-                        HStack(spacing: 4) {
-                            Image(systemName: "clock")
-                            Text("\(e.date.dayLabel), \(e.date.timeLabel)")
-                            Text("·")
-                            Image(systemName: "mappin.and.ellipse")
-                            Text(e.place).lineLimit(1)
-                        }
-                        .font(.app(13)).foregroundStyle(Palette.muted)
-                        HStack {
-                            Pill(text: store.community(e.communityID)?.name ?? "", symbol: store.community(e.communityID)?.symbol,
-                                 tint: store.community(e.communityID)?.tint ?? Palette.primary)
-                            Spacer()
-                            if let distance {
-                                Label(distance, systemImage: "location.fill").font(.app(13, .semibold)).foregroundStyle(Palette.muted)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(e.title).font(.app(18, .bold)).foregroundStyle(Palette.ink)
+                                .multilineTextAlignment(.leading)
+                            HStack(spacing: 4) {
+                                Image(systemName: "clock")
+                                Text("\(e.date.dayLabel), \(e.date.timeLabel)")
+                                Text("·")
+                                Image(systemName: "mappin.and.ellipse")
+                                Text(e.place).lineLimit(1)
                             }
-                        }
-                        HStack {
-                            AvatarStack(users: e.attendeeIDs.map { store.user($0) }, size: 28)
-                            Text("\(e.attendeeIDs.count) going").font(.app(13)).foregroundStyle(Palette.muted)
-                            Spacer()
-                            if e.status == .upcoming {
-                                Button { withAnimation(.snappy) { store.toggleAttend(e.id) } } label: {
-                                    Text(going ? "Going ✓" : "Join")
-                                        .font(.app(14, .bold))
-                                        .foregroundStyle(going ? Palette.primary : Palette.onPrimary)
-                                        .padding(.horizontal, 18).padding(.vertical, 9)
-                                        .background(going ? Palette.primary.opacity(0.12) : Palette.primary, in: Capsule())
+                            .font(.app(13)).foregroundStyle(Palette.muted)
+                            HStack {
+                                Pill(text: store.community(e.communityID)?.name ?? "", symbol: store.community(e.communityID)?.symbol,
+                                     tint: store.community(e.communityID)?.tint ?? Palette.primary)
+                                Spacer()
+                                if let distance {
+                                    Label(distance, systemImage: "location.fill").font(.app(13, .semibold)).foregroundStyle(Palette.muted)
                                 }
-                                .buttonStyle(.plain)
-                            } else {
-                                Pill(text: e.posted ? "Posted" : "Completed", symbol: "checkmark.seal.fill", tint: Palette.moss)
                             }
                         }
+                        .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(14)
+                    .contentShape(Rectangle())
                 }
-                .card()
-                .padding(.horizontal, 16)
+                .buttonStyle(.plain)
+
+                HStack {
+                    AvatarStack(users: e.attendeeIDs.map { store.user($0) }, size: 28)
+                    Text("\(e.attendeeIDs.count) going").font(.app(13)).foregroundStyle(Palette.muted)
+                    Spacer()
+                    if e.status == .upcoming {
+                        Button { withAnimation(.snappy) { store.toggleAttend(e.id) } } label: {
+                            Text(going ? "Going ✓" : "Join")
+                                .font(.app(14, .bold))
+                                .foregroundStyle(going ? Palette.primary : Palette.onPrimary)
+                                .padding(.horizontal, 18).padding(.vertical, 9)
+                                .background(going ? Palette.primary.opacity(0.12) : Palette.primary, in: Capsule())
+                                .padding(8).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Pill(text: e.posted ? "Posted" : "Completed", symbol: "checkmark.seal.fill", tint: Palette.moss)
+                    }
+                }
+                .padding(.horizontal, 14).padding(.bottom, 6).padding(.top, 2)
             }
-            .buttonStyle(.plain)
+            .card()
+            .padding(.horizontal, 16)
         }
     }
 }

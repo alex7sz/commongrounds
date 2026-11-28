@@ -189,6 +189,7 @@ struct PublishBody: Encodable {
 }
 
 struct MessageBody: Encodable { let text: String }
+struct DeviceTokenBody: Encodable { let token: String; let platform: String = "ios" }
 
 struct DirectChatBody: Encodable { let userId: String }
 

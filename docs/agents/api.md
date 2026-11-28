@@ -34,8 +34,11 @@ JSON is snake_case; ids are UUIDs; times are ISO 8601 with time zone. Errors: `{
 | `POST /chats/direct` `{user_id}` | Get or create the private chat with that user |
 | `GET /chats/{id}` | One chat (403 if I am not in it) |
 | `GET /chats/{id}/messages?since=` | Oldest first, latest 200; poll with `since` = newest `created_at` |
-| `POST /chats/{id}/messages` `{text}` | 201 message; also marks the chat read for me |
+| `POST /chats/{id}/messages` `{text}` | 201 message; also marks the chat read for me; pushes an APNs alert to the other members' registered devices when APNs is configured |
 | `POST /chats/{id}/read` | 204; unread = messages from others after this |
+| `WS /chats/{id}/socket?token=` | Live chat stream; sends `message` and ephemeral `typing` events. Reconnect clients and use HTTP history to recover missed messages. |
+| `POST /notifications/device-token` `{token, platform: "ios"}` | Register an APNs device token for chat pushes (204); moves the token away from any other user |
+| `DELETE /notifications/device-token` `{token, platform: "ios"}` | Remove an APNs device token (204) |
 
 Post response (`EventOut`, also used by `/news`): `id, community_id, kind, name, description, starts_at,
 place, lat, lon, type, status, capacity, created_at, organizer_id, participants[{id,name,role,status}],
@@ -61,6 +64,7 @@ is_member, role, chat_id, posted_event_count, impact[{slug,name,unit,amount}]` (
 | `chat_members` | members of direct chats (event/community chat members come from participants/memberships) |
 | `chat_reads` | (chat, user) `last_read_at` for unread counts |
 | `messages` | `chat_id`, `user_id` (null after account deletion), `text`, `created_at` |
+| `device_tokens` | `(user_id, token)`, `platform`, `created_at`; APNs tokens are device-scoped and removable |
 
 Deleting a user keeps their content (`created_by`, `messages.user_id`, `photos.uploaded_by` → NULL) and
 removes memberships, participations, reactions and direct-chat memberships.

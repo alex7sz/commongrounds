@@ -10,6 +10,8 @@ from app.modules.chat.router import router as chat_router
 from app.modules.events.router import router as events_router
 from app.modules.impact.router import router as impact_router
 from app.modules.news.router import router as news_router
+from app.modules.notifications import models as _notification_models  # noqa: F401
+from app.modules.notifications.router import router as notifications_router
 from app.modules.users.router import router as users_router
 
 app = FastAPI(title="Community API")
@@ -19,6 +21,7 @@ app.include_router(users_router)
 app.include_router(news_router)
 app.include_router(impact_router)
 app.include_router(chat_router)
+app.include_router(notifications_router)
 
 
 @app.exception_handler(AuthError)

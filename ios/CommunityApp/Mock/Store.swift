@@ -7,6 +7,18 @@ import CoreLocation
 final class Store {
     /// TODO(backend): temporary. The email form only pretends to sign in until the backend supports it.
     var emailPreviewSession = false
+    /// First-run flow after sign-up (interests, location, communities). While true the app shows `OnboardingView`.
+    var onboardingPending = false
+    /// Profile page, shown over the whole app (not a sheet, and independent of which tab's navigation stack is active).
+    var showProfile = false
+    var showEditProfile = false
+    /// Profile picture, kept on the device (Documents/profile.jpg). Not synced to the backend yet.
+    var profileImage: UIImage?
+    /// Shown on the profile; set during onboarding (mock default so the demo profile is not empty).
+    var interests: [String] = ["Clean-ups & nature", "Cycling", "Gardening"]
+    var bio = "Always up for a clean-up, and a coffee afterwards."
+    /// Search origin for nearby communities and events. Set during onboarding, defaults to central Munich.
+    var origin = AppConfig.defaultLocation
     var tab: AppTab = .feed
     var toast: String?
     var chatPath: [String] = []
@@ -28,6 +40,7 @@ final class Store {
     var resources = MockData.resources
     var chats = MockData.chats
     var impactTags = ImpactMetric.defaults
+    var typingUserIDs: Set<String> = []
     /// Set when leaving a community was refused because I am its only admin; the finder explains what to do.
     var leaveBlockedID: String?
 
@@ -47,6 +60,9 @@ final class Store {
     @ObservationIgnored var appliedRefreshSeq = 0
     @ObservationIgnored var refreshTask: Task<Void, Never>?
     @ObservationIgnored var pollTask: Task<Void, Never>?
+    @ObservationIgnored var liveChatSocket: LiveChatSocket?
+
+    init() { loadProfile() }
 
     // MARK: Lookups
     var me: User { user(meID) }
@@ -152,8 +168,11 @@ final class Store {
         guard let e = event(id) else { return }
         if isLive {
             let going = e.attendeeIDs.contains(meID)
-            perform(going ? "You left the event" : "You're in! See you there") {
-                try await $0.send("/events/\(id)/\(going ? "leave" : "join")")
+            // Optimistic: flip the button right away instead of waiting for the server and a full refresh.
+            updateEvent(id) { going ? $0.attendeeIDs.removeAll { $0 == meID } : $0.attendeeIDs.append(meID) }
+            perform(going ? "You left the event" : "You're in! See you there") { [weak self] api in
+                do { try await api.send("/events/\(id)/\(going ? "leave" : "join")") }
+                catch { await self?.refresh(); throw error }   // roll back the optimistic change
             }
             return
         }
@@ -259,7 +278,7 @@ final class Store {
     func offerHelp(_ id: String) {
         if isLive { liveToggleHelp(id); return }
         guard let i = skills.firstIndex(where: { $0.id == id }) else { return }
-        guard skills[i].requesterID != meID else { return }
+        guard skills[i].requesterID != meID, !skills[i].isFulfilled || chat("chat-\(id)-\(meID)") != nil else { return }
         let chatID = "chat-\(id)-\(meID)"
         // Nothing is saved yet: the chat only becomes real once the first message is sent.
         if chat(chatID) == nil { draftHelpSkillID = id }
@@ -292,11 +311,12 @@ final class Store {
               let s = skills.first(where: { $0.id == sid }) else { return false }
         return s.requesterID == meID && s.pendingHelperIDs.contains(helper)
     }
-    func createSkill(title: String, details: String, category: SkillCategory, communityID: String, when: String, place: String = "", organization: String? = nil) {
+    func createSkill(title: String, details: String, category: SkillCategory, communityID: String, when: String, place: String = "", organization: String? = nil, needed: Int = 1, emojis: [String]? = nil) {
         if isLive {
             // A need. The free-text "when"/"place" have no columns yet, so they go into the description.
-            let text = [details, when.isEmpty ? "" : "When: \(when)", place.isEmpty ? "" : "Where: \(place)"].filter { !$0.isEmpty }.joined(separator: "\n\n")
-            let body = PostCreateBody(kind: "need", name: title, description: text.isEmpty ? nil : text, type: category.apiValue)
+            let text = [details, when.isEmpty ? "" : "When: \(when)", organization.map { "Organization: \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
+            let body = PostCreateBody(kind: "need", name: title, description: text.isEmpty ? nil : text, place: place.isEmpty ? nil : place,
+                                      type: category.apiValue, capacity: needed)
             perform("Request posted") {
                 let _: APIPost = try await $0.request("/communities/\(self.serverID(community: communityID))/events", method: "POST", body: body)
             }
@@ -306,9 +326,33 @@ final class Store {
         let chatID = "chat-" + id
         skills.insert(SkillRequest(id: id, title: title, details: details.isEmpty ? "Every donation helps!" : details, category: category,
                                    requesterID: meID, communityID: communityID, when: when.isEmpty ? "Flexible" : when,
-                                   helperIDs: [], needed: 1, chatID: chatID,
+                                   helperIDs: [], needed: needed, chatID: chatID, emojis: emojis,
                                    organization: organization, place: place), at: 0)
         show("Your request is live")
+    }
+
+    /// The requester edits their own request. Helpers and chats stay as they are.
+    func updateSkill(_ id: String, title: String, details: String, category: SkillCategory, communityID: String,
+                     when: String, place: String, organization: String?, needed: Int, emojis: [String]? = nil) {
+        if isLive { show("Editing isn't available on the server yet"); return }
+        guard let i = skills.firstIndex(where: { $0.id == id }), skills[i].requesterID == meID else { return }
+        skills[i].title = title
+        skills[i].details = details.isEmpty ? "Every donation helps!" : details
+        skills[i].category = category
+        skills[i].communityID = communityID
+        skills[i].when = when.isEmpty ? "Flexible" : when
+        skills[i].place = place
+        skills[i].organization = organization
+        skills[i].needed = needed
+        skills[i].emojis = emojis
+        show("Request updated")
+    }
+
+    func markFulfilled(_ id: String) {
+        if isLive { show("Closing requests isn't available on the server yet"); return }
+        guard let i = skills.firstIndex(where: { $0.id == id }), skills[i].requesterID == meID else { return }
+        skills[i].closed = true
+        show("Marked as fulfilled. Thank you!")
     }
 
     // MARK: Resources
@@ -406,5 +450,67 @@ final class Store {
             try? await Task.sleep(for: .seconds(1.4))
             updateChat(chatID) { $0.messages.append(Message(senderID: replier, text: replies.randomElement()!, date: Date())) }
         }
+    }
+}
+
+// MARK: - Onboarding
+extension Store {
+    private var onboardedKey: String { "onboarded.\(meID)" }
+
+    /// Starts the first-run flow. In mock mode the demo user starts with no communities, so the flow fills the app.
+    func beginOnboarding() {
+        interests = []; bio = ""
+        if !isLive { joined = []; selected = [] }
+        onboardingPending = true
+    }
+
+    /// Live mode: asks for the flow when a freshly registered user has no communities yet.
+    /// Users who already belong to communities are marked as done, so they never see it later.
+    func checkOnboardingNeeded() {
+        guard isLive, !meID.isEmpty, !onboardingPending else { return }
+        let done = UserDefaults.standard.bool(forKey: onboardedKey)
+        if joined.isEmpty, !done { onboardingPending = true }
+        else if !joined.isEmpty, !done { UserDefaults.standard.set(true, forKey: onboardedKey) }
+    }
+
+    func finishOnboarding(joining ids: [String], origin newOrigin: (lat: Double, lon: Double), interests picked: [String] = []) {
+        origin = newOrigin
+        interests = picked
+        for id in ids where !isJoined(id) {
+            if isLive { perform { try await $0.send("/communities/\(self.serverID(community: id))/join") } }
+            else { joined.append(id) }
+        }
+        if isLive { UserDefaults.standard.set(true, forKey: onboardedKey) }
+        tab = .feed
+        onboardingPending = false
+        show("Welcome to Common Ground!")
+    }
+}
+
+// MARK: - Profile editing (stored on the device)
+extension Store {
+    private var photoURL: URL { URL.documentsDirectory.appending(path: "profile.jpg") }
+
+    func loadProfile() {
+        let d = UserDefaults.standard
+        if let name = d.string(forKey: "profile.name"), !name.isEmpty, let i = users.firstIndex(where: { $0.id == meID }) { users[i].name = name }
+        if let bio = d.string(forKey: "profile.bio") { self.bio = bio }
+        if let list = d.stringArray(forKey: "profile.interests") { interests = list }
+        if let data = try? Data(contentsOf: photoURL) { profileImage = UIImage(data: data) }
+    }
+
+    func updateProfile(name: String, bio newBio: String, interests newInterests: [String], image: UIImage?, removeImage: Bool) {
+        let d = UserDefaults.standard
+        if let i = users.firstIndex(where: { $0.id == meID }) { users[i].name = name }
+        bio = newBio; interests = newInterests
+        d.set(name, forKey: "profile.name"); d.set(newBio, forKey: "profile.bio"); d.set(newInterests, forKey: "profile.interests")
+        if let image {
+            profileImage = image
+            if let data = image.jpegData(compressionQuality: 0.85) { try? data.write(to: photoURL) }
+        } else if removeImage {
+            profileImage = nil
+            try? FileManager.default.removeItem(at: photoURL)
+        }
+        show("Profile saved")
     }
 }

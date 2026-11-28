@@ -45,6 +45,7 @@ targets:
       properties:
         # Sign in with Apple. The user must also enable the capability in Xcode with their team.
         com.apple.developer.applesignin: [Default]
+        aps-environment: development
   CommunityAppTests:
     type: bundle.unit-test
     platform: iOS

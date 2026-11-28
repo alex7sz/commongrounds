@@ -126,7 +126,7 @@ struct Event: Identifiable, Hashable {
 enum SkillCategory: String, CaseIterable, Identifiable {
     case food = "Food", clothing = "Clothing", household = "Household", hygiene = "Hygiene", toys = "Toys", school = "School"
     // skills and time, not things
-    case tutoring = "Tutoring", tech = "Tech help", repair = "Repair", care = "Company"
+    case tutoring = "Tutoring", tech = "Tech help", repair = "Repair", care = "Company", other = "Other"
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -140,6 +140,7 @@ enum SkillCategory: String, CaseIterable, Identifiable {
         case .tech: return "laptopcomputer"
         case .repair: return "wrench.and.screwdriver.fill"
         case .care: return "heart.fill"
+        case .other: return "shippingbox.fill"
         }
     }
     var tint: Color {
@@ -154,6 +155,26 @@ enum SkillCategory: String, CaseIterable, Identifiable {
         case .tech: return Palette.sky
         case .repair: return Palette.sun
         case .care: return Color(hex: 0xC9596B)
+        case .other: return Palette.terracotta
+        }
+    }
+}
+
+extension SkillCategory {
+    /// Default for the helper checkpoints on a request.
+    var emoji: String {
+        switch self {
+        case .food: return "🥫"
+        case .clothing: return "🧥"
+        case .household: return "🛋️"
+        case .hygiene: return "🧼"
+        case .toys: return "🧸"
+        case .school: return "🎒"
+        case .tutoring: return "📚"
+        case .tech: return "💻"
+        case .repair: return "🔧"
+        case .care: return "🤝"
+        case .other: return "📦"
         }
     }
 }
@@ -169,6 +190,8 @@ struct SkillRequest: Identifiable, Hashable {
     var helperIDs: [String]       // helpers confirmed by the requester ("Help done"), this drives the counter
     var needed: Int               // rough number of donors wanted
     var chatID: String
+    var emojis: [String]? = nil           // 4 checkpoint emojis chosen by the requester
+    var closed = false                    // requester marked it as fulfilled
     var pendingHelperIDs: [String] = []   // offered to help, chat open, not yet confirmed
     var organization: String? = nil   // charity that is searching, if any
     var place: String = ""            // where to drop things off
@@ -177,7 +200,7 @@ struct SkillRequest: Identifiable, Hashable {
 /// Same categories as the Wanted tab, so offers and requests can be matched one to one.
 enum ResourceCategory: String, CaseIterable, Identifiable {
     case food = "Food", clothing = "Clothing", household = "Household", hygiene = "Hygiene", toys = "Toys", school = "School"
-    case tutoring = "Tutoring", tech = "Tech help", repair = "Repair", care = "Company"
+    case tutoring = "Tutoring", tech = "Tech help", repair = "Repair", care = "Company", other = "Other"
     var id: String { rawValue }
     private var wanted: SkillCategory { SkillCategory(rawValue: rawValue) ?? .food }
     var symbol: String { wanted.symbol }
@@ -193,7 +216,18 @@ enum ResourceCategory: String, CaseIterable, Identifiable {
         case .tech: return Palette.gradients[0]
         case .repair: return Palette.gradients[1]
         case .care: return Palette.gradients[3]
+        case .other: return Palette.gradients[1]
         }
+    }
+}
+
+extension SkillRequest {
+    /// Enough confirmed helpers, or closed by the requester. Fulfilled requests leave the "All" list.
+    var isFulfilled: Bool { closed || helperIDs.count >= needed }
+    /// Always 4 emojis, one per checkpoint (25 / 50 / 75 / 100 %).
+    var checkpointEmojis: [String] {
+        guard let e = emojis, e.count == 4 else { return Array(repeating: category.emoji, count: 4) }
+        return e
     }
 }
 
