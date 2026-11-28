@@ -4,7 +4,7 @@ Entry point for coding agents (Claude Code reads it through `CLAUDE.md`). Read t
 `docs/agents/index.md`. Everything else is linked from there.
 
 ## The app in one paragraph
-Common Ground: a neighbourhood app against loneliness with a charity angle (HackaTUM 2026). People join
+Common Grounds: a neighbourhood app against loneliness with a charity angle (HackaTUM 2026). People join
 communities near them, meet at events, post what they or a charity **need** and what they **offer**,
 chat, and post finished events with their impact to a newsfeed. SwiftUI iOS app → FastAPI backend →
 Postgres/PostGIS, deployed on Google Cloud (Cloud Run + Cloud SQL).
@@ -26,13 +26,15 @@ Postgres/PostGIS, deployed on Google Cloud (Cloud Run + Cloud SQL).
   Update the hand-written SQLAlchemy models to match (`test_orm_models_match_database_columns` fails
   otherwise), `db/seed/dev.sql` and `backend/tests/test_seed.py`.
 - **API changes:** update the Pydantic schema, a test under `backend/tests/`, `scripts/smoke.py` when it
-  is part of the main flow, the iOS wire types in `ios/CommunityApp/Core/Models.swift`, and
+  is part of the main flow, the iOS wire types in `ios/CommonGrounds/Core/Models.swift`, and
   `docs/agents/api.md`.
-- **iOS:** views only talk to `Store` (`ios/CommunityApp/Mock/Store.swift`); backend calls and mapping
+- **iOS:** views only talk to `Store` (`ios/CommonGrounds/Mock/Store.swift`); backend calls and mapping
   live in `Core/Backend.swift`. Keep the mock path (email preview) working. A new Swift file must be
-  added to `ios/CommunityApp.xcodeproj` (`cd ios && xcodegen generate`, `project.yml` is the source).
+  added to `ios/CommonGrounds.xcodeproj` (`cd ios && xcodegen generate`, `project.yml` is the source).
 - Never set `DEV_LOGIN=1` in the cloud. The cloud DB holds the demo seed on purpose (team decision for the
   hackathon demo); re-running it there is harmless (idempotent), but ask before writing anything else to it.
+- Keys and certificates (APNs `.p8`, etc.) live only in the git-ignored `secrets/` folder locally and in
+  Secret Manager in the cloud. Never print them, never commit them.
 - Commit or push only when asked.
 
 ## Keep this harness up to date

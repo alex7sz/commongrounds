@@ -58,3 +58,14 @@ Munich city boundary: © OpenStreetMap contributors, ODbL (https://www.openstree
 - `comm-garching`: Amtliche Ortstafel zweitrang Ortsbezug auch gültig nach StVO Hochschul- und Forschungszentrum Garching TUM Foto Wolfgang Pehlemann IMG 1635.jpg · CC BY-SA 3.0 de · Wolfgang Pehlemann
 - `comm-dachau`: Schloss Dachau @ Stadt Dachau, Monika Döring.jpg · CC BY-SA 4.0 · Erchana
 - `comm-freising`: Freising, Domberg 20 von Osten, 1.jpeg · CC BY-SA 4.0 · Renardo la vulpo
+- `org-tafel-freimann` (charity logo placeholder): DHS Secretary Alejandro Mayorkas Volunteers at Capital Area Food Bank (52519257457).jpg · Public domain · DHSgov
+- `org-kleiderkammer-muenchen` (charity logo placeholder): Brendan, left, and Tyler Dallies, from East Liverpool, Ohio, sort through toys donated to Japan by listeners of the "Ron and Don" radio show at Naval Air Facility Misawa, Japan, June 24, 2011 110624-N-KK192-033.jpg · Public domain · MC1 Matthew Bradley
+- `org-kinderhilfe-schwabing` (charity logo placeholder): George Putnam School, Boston. Grade 7 - class 3. Observing, drawing, and describing minerals. June, 1892 - DPLA - 0ae5d3108ccc1e2110981d867ce598ce.jpg · Public domain · 
+- `org-frauenhaus-nord` (charity logo placeholder): Salvation Army Hygiene Kits.jpg · CC BY 2.0 · Franco Romeo
+- `org-winternothilfe-freimann` (charity logo placeholder): Odd Socks 93 365 (27331920628).jpg · CC BY-SA 2.0 · Amanda Slater from Coventry, West Midlands, UK
+- `org-seniorentreff-milbertshofen` (charity logo placeholder): Senior Activities (6234362006).jpg · CC BY 2.0 · Lea
+- `org-lernpaten-schwabing` (charity logo placeholder): Maths Tutor for Children.jpg · CC BY 2.0 · Preply.com Images
+- `org-cafe-willkommen` (charity logo placeholder): A person holds a cup of cappuccino featuring intricate latte art, sitting at a café table.jpg · CC BY 2.0 · Shixart1985
+- `org-fahrradwerkstatt-freimann` (charity logo placeholder): Bicycle cone wrenches at Somerville Bike Kitchen.jpg · CC BY 4.0 · 4300streetcar
+- `org-seniorenheim-freimann` (charity logo placeholder): Smiling senior woman with curly hair portrait.jpg · CC BY 2.0 · Shixart1985
+- `org-klinikclowns-muenchen` (charity logo placeholder): 500px photo (55442206).jpeg · CC BY-SA 3.0 · Daniel Perez

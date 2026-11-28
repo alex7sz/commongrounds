@@ -1,4 +1,4 @@
-name: CommunityApp
+name: CommonGrounds
 options:
   bundleIdPrefix: com.example
   deploymentTarget:
@@ -12,10 +12,10 @@ configFiles:
   Debug: Config/Base.xcconfig
   Release: Config/Release.xcconfig
 targets:
-  CommunityApp:
+  CommonGrounds:
     type: application
     platform: iOS
-    sources: [CommunityApp]
+    sources: [CommonGrounds]
     settings:
       base:
         # TODO(user): replace with your own bundle identifier.
@@ -27,11 +27,11 @@ targets:
         CODE_SIGN_IDENTITY: "Apple Development"
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     info:
-      path: CommunityApp/Info.plist
+      path: CommonGrounds/Info.plist
       properties:
-        CFBundleDisplayName: Common Ground
+        CFBundleDisplayName: Common Grounds
         # Map in the community finder centers on where the user is.
-        NSLocationWhenInUseUsageDescription: Common Ground shows communities and events near you.
+        NSLocationWhenInUseUsageDescription: Common Grounds shows communities and events near you.
         UILaunchScreen: {}
         # Backend address, set in Config/Base.xcconfig (override in Config/Local.xcconfig).
         APIBaseURL: $(API_BASE_URL)
@@ -41,35 +41,35 @@ targets:
           NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: Community connects to the backend running on your computer during development.
     entitlements:
-      path: CommunityApp/CommunityApp.entitlements
+      path: CommonGrounds/CommonGrounds.entitlements
       properties:
         # Sign in with Apple. The user must also enable the capability in Xcode with their team.
         com.apple.developer.applesignin: [Default]
         aps-environment: development
-  CommunityAppTests:
+  CommonGroundsTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [CommunityAppTests]
+    sources: [CommonGroundsTests]
     dependencies:
-      - target: CommunityApp
+      - target: CommonGrounds
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.szuminska.commonground.tests
         GENERATE_INFOPLIST_FILE: YES
-  CommunityAppUITests:
+  CommonGroundsUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [CommunityAppUITests]
+    sources: [CommonGroundsUITests]
     dependencies:
-      - target: CommunityApp
+      - target: CommonGrounds
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.szuminska.commonground.uitests
         GENERATE_INFOPLIST_FILE: YES
 schemes:
-  CommunityApp:
+  CommonGrounds:
     build:
       targets:
-        CommunityApp: all
+        CommonGrounds: all
     test:
-      targets: [CommunityAppTests, CommunityAppUITests]
+      targets: [CommonGroundsTests, CommonGroundsUITests]

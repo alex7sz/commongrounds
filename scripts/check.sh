@@ -15,7 +15,7 @@ uv run --project backend python scripts/smoke.py
 
 if [[ "${1:-}" != "--skip-ios" ]] && command -v xcodebuild >/dev/null; then
   echo "==> iOS build"
-  (cd ios && xcodebuild -project CommunityApp.xcodeproj -scheme CommunityApp \
+  (cd ios && xcodebuild -project CommonGrounds.xcodeproj -scheme CommonGrounds \
     -destination 'generic/platform=iOS Simulator' -quiet build CODE_SIGNING_ALLOWED=NO)
 fi
 echo "==> All checks passed"
