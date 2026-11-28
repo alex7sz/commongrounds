@@ -76,10 +76,10 @@ def test_seed_loads_and_is_idempotent(db):
 
 
 def test_seed_community_slugs_match_the_app_outlines(db):
-    """The app draws outlines by slug (ios/CommunityApp/Mock/*Boundaries.swift)."""
+    """The app draws outlines by slug (ios/CommonGrounds/Mock/*Boundaries.swift)."""
     db.connection().exec_driver_sql(SEED.read_text())
     slugs = {r[0] for r in db.execute(text(f"SELECT slug FROM communities WHERE id::text LIKE {SEED_ID}"))}
-    mock = Path(__file__).resolve().parents[2] / "ios" / "CommunityApp" / "Mock"
+    mock = Path(__file__).resolve().parents[2] / "ios" / "CommonGrounds" / "Mock"
     outlines = (mock / "CityBoundaries.swift").read_text() + (mock / "DistrictBoundaries.swift").read_text()
     missing = {s for s in ("munich", "garching", "maxvorstadt", "schwabing", "laim") if f'"{s}"' not in outlines}
     assert not missing

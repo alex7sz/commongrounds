@@ -1,6 +1,6 @@
 -- Demo data so the app is not empty. NOT a migration. Loaded locally and, for the hackathon demo, once into
 -- the cloud database (docs/agents/decisions.md). Remove its rows (ids 5eed0000-...) before a real launch.
--- It mirrors the iOS prototype's mock data (ios/CommunityApp/Mock/MockData.swift): community slugs equal the
+-- It mirrors the iOS prototype's mock data (ios/CommonGrounds/Mock/MockData.swift): community slugs equal the
 -- keys of the outlines hard-coded in the app, post types equal the Swift enum case names.
 -- Idempotent: every row has a fixed UUID (prefix 5eed0000-) and is inserted with ON CONFLICT DO NOTHING,
 -- so running it twice changes nothing. Its two UPDATEs only fill empty columns of its own rows;
