@@ -35,8 +35,7 @@ struct RootView: View {
                     TabView(selection: $store.tab) {
                         NewsfeedView().tag(AppTab.feed).toolbar(.hidden, for: .tabBar)
                         EventsView().tag(AppTab.events).toolbar(.hidden, for: .tabBar)
-                        WantedView().tag(AppTab.wanted).toolbar(.hidden, for: .tabBar)
-                        OfferedView().tag(AppTab.offers).toolbar(.hidden, for: .tabBar)
+                        ExchangeView().tag(AppTab.exchange).toolbar(.hidden, for: .tabBar)
                         ChatsView().tag(AppTab.messages).toolbar(.hidden, for: .tabBar)
                     }
                     AppTabBar()
@@ -85,9 +84,9 @@ struct RootView: View {
             // `-mockSession YES` signs into the mock data directly
             if UserDefaults.standard.bool(forKey: "mockSession") { store.emailPreviewSession = true }
             if UserDefaults.standard.bool(forKey: "openProfile") { store.showProfile = true }
-            // `-startTab events|wanted|offers|messages` opens that tab
+            // `-startTab events|exchange|messages` opens that tab
             if let t = UserDefaults.standard.string(forKey: "startTab") {
-                store.tab = ["events": .events, "wanted": .wanted, "offers": .offers, "messages": .messages][t] ?? .feed
+                store.tab = ["events": .events, "exchange": .exchange, "messages": .messages][t] ?? .feed
             }
             if UserDefaults.standard.bool(forKey: "openEditProfile") { store.showEditProfile = true }
             if UserDefaults.standard.bool(forKey: "forceOnboarding") {
@@ -122,8 +121,7 @@ struct AppTabBar: View {
     private let items: [(AppTab, String, String)] = [
         (.feed, "Feed", "house.fill"),
         (.events, "Events", "calendar"),
-        (.wanted, "Wanted", "hand.raised.fill"),
-        (.offers, "Offered", "gift.fill"),
+        (.exchange, "Exchange", "arrow.left.arrow.right"),
         (.messages, "Chats", "bubble.left.and.bubble.right.fill"),
     ]
 

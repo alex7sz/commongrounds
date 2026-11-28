@@ -11,6 +11,8 @@ final class Store {
     var onboardingPending = false
     /// Profile page, shown over the whole app (not a sheet, and independent of which tab's navigation stack is active).
     var showProfile = false
+    /// Tab of the exchange screen to open next (0 all, 1 I'm helping, 2 I'm seeking); set by the profile links.
+    var exchangeScope: Int?
     var showEditProfile = false
     /// Profile picture, kept on the device (Documents/profile.jpg). Not synced to the backend yet.
     var profileImage: UIImage?

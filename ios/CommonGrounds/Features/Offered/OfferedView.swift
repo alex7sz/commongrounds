@@ -1,119 +1,71 @@
 import SwiftUI
 import PhotosUI
 
-struct OfferedView: View {
-    @Environment(Store.self) private var store
-    @State private var categories: Set<OfferCategory> = []
-    @State private var scope = 0   // 0 all, 1 I asked, 2 my offers
-    @State private var query = ""
-    @State private var showCreate = false
-    @State private var scrolling = false
-    @State private var showFilter = false
-    #if DEBUG
-    @State private var debugOffer: String?
-    #endif
-
-    private var items: [OfferItem] {
-        store.offers.filter { store.active.contains($0.communityID) }
-            .filter {
-                switch scope {
-                case 1: return $0.interestedIDs.contains(store.meID) || $0.givenToID == store.meID
-                case 2: return $0.ownerID == store.meID
-                // "All" shows open offers of others; yours are under "My offers", given ones under "My offers" too
-                default: return $0.ownerID != store.meID && !$0.isGiven
-                }
-            }
-            // search and category filter only apply to the "All" list
-            .filter { scope != 0 || categories.isEmpty || categories.contains($0.category) }
-            .filter { scope != 0 || query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) || $0.details.localizedCaseInsensitiveContains(query) }
-    }
-
-    private var filtersActive: Bool { !categories.isEmpty }
-
-    // one card per row, like Events and Wanted
-    private let columns = [GridItem(.flexible())]
-
-    var body: some View {
-        NavigationStack {
-            ScreenFrame {
-                ZStack(alignment: .bottomTrailing) {
-                    VStack(spacing: 0) {
-                        ScopeHeader(titles: ["All", "I asked", "My offers"], selection: $scope,
-                                    searchPlaceholder: "Search free things", query: $query,
-                                    filtersActive: filtersActive, onClear: { categories = [] }) {
-                            Button { showFilter = true } label: { FilterIcon(active: filtersActive) }.buttonStyle(.plain)
-                                .popover(isPresented: $showFilter) { FilterPopover(mineOnly: .constant(false), categories: $categories) }
-                        } pills: {
-                            ForEach(OfferCategory.allCases.filter { categories.contains($0) }) { Pill(text: $0.rawValue, symbol: $0.symbol, tint: $0.gradient.0) }
-                        }
-                        ScrollView {
-                            VStack(spacing: 14) {
-                                if items.isEmpty {
-                                    if scope == 1 {
-                                        EmptyState(symbol: "bubble.left", title: "Nothing asked for yet", message: "Tap \"I'd like this\" on an offer to get in touch.")
-                                    } else if scope == 2 {
-                                        EmptyState(symbol: "gift", title: "No offers yet", message: "Tap + to give away things or your time.")
-                                    } else {
-                                        EmptyState(symbol: "shippingbox", title: "Nothing offered here", message: "Got something you don't need anymore? Offer it for free!")
-                                    }
-                                }
-                                LazyVGrid(columns: columns, spacing: 14) {
-                                    ForEach(items) { item in
-                                        NavigationLink(value: item.id) { OfferTile(item: item) }.buttonStyle(.plain)
-                                    }
-                                }
-                                .padding(.horizontal, 16)
-                            }
-                            .padding(.top, 2).padding(.bottom, 80)
-                            .trackScrollOffset()
-                            .animation(nil, value: scope)
-                        }
-                    }
-                    FAB(label: "New offer", hidden: scrolling) { showCreate = true }
-                }
-                .onScrollActivity($scrolling)
-            }
-            .navigationDestination(for: String.self) { OfferDetailView(itemID: $0) }
-            #if DEBUG
-            // `-openOffer r7` pushes that offer (simulator checks)
-            .navigationDestination(item: $debugOffer) { OfferDetailView(itemID: $0) }
-            .task { if let id = UserDefaults.standard.string(forKey: "openOffer") { debugOffer = id } }
-            #endif
-            .navigationDestination(for: WantedRef.self) { WantedDetailView(wantedID: $0.id) }
-            .navigationDestination(isPresented: $showCreate) { CreateOfferView() }
-        }
-    }
-}
-
 struct OfferTile: View {
     @Environment(Store.self) private var store
     let item: OfferItem
 
     var body: some View {
+        let mine = item.ownerID == store.meID
+        let asked = item.interestedIDs.contains(store.meID)
         VStack(alignment: .leading, spacing: 0) {
-            ZStack(alignment: .topLeading) {
-                OfferPicture(item: item, symbolSize: 60)
-                if item.isGiven {
-                    Color.black.opacity(0.35)
-                    badge("Given away", symbol: "checkmark.seal.fill")
-                } else if item.reservedByID != nil {
-                    badge("Reserved", symbol: "lock.fill")
+            // The top opens the detail page; the bottom row (with the button) is NOT inside the link.
+            NavigationLink(value: OfferRef(id: item.id)) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ZStack(alignment: .topLeading) {
+                        OfferPicture(item: item, symbolSize: 60)
+                        if item.isGiven {
+                            Color.black.opacity(0.35)
+                            badge("Given away", symbol: "checkmark.seal.fill")
+                        } else if item.reservedByID != nil {
+                            badge("Reserved", symbol: "lock.fill")
+                        } else {
+                            badge("Offering", symbol: "gift.fill")
+                        }
+                    }
+                    .frame(height: 180).clipped()
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(item.title).font(.cardTitle).foregroundStyle(Palette.ink)
+                            .lineLimit(2).multilineTextAlignment(.leading)
+                        HStack(spacing: 4) {
+                            Image(systemName: "mappin.and.ellipse")
+                            Text("\(item.place) · \(item.distance)").lineLimit(1)
+                        }
+                        .font(.app(13)).foregroundStyle(Palette.muted)
+                    }
+                    .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            // bottom row like the request cards: who offers it, and the action
+            HStack(spacing: 8) {
+                AvatarView(user: store.user(item.ownerID), size: 28)
+                Text(mine ? "You" : store.user(item.ownerID).name).font(.app(13, .semibold)).foregroundStyle(Palette.ink).lineLimit(1)
+                Spacer()
+                if mine {
+                    if !item.interestedIDs.isEmpty && !item.isGiven {
+                        Label("\(item.interestedIDs.count) interested", systemImage: "bubble.left.fill")
+                            .font(.app(13, .semibold)).foregroundStyle(Palette.primary)
+                    }
+                } else if item.givenToID == store.meID {
+                    Text("Handed over to you ✓").font(.app(13, .semibold)).foregroundStyle(Palette.primary)
+                } else if !item.isGiven && (item.reservedByID == nil || asked) {
+                    Button {
+                        if asked { store.presentChat("chat-\(item.id)-\(store.meID)") } else { store.claim(item.id) }
+                    } label: {
+                        Text(asked ? "Open chat" : "I'd like this")
+                            .font(.app(14, .bold))
+                            .foregroundStyle(asked ? Palette.primary : Palette.onPrimary)
+                            .padding(.horizontal, 18).padding(.vertical, 9)
+                            .background(asked ? Palette.primary.opacity(0.12) : Palette.primary, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            .frame(height: 180).clipped()
-            VStack(alignment: .leading, spacing: 10) {
-                Text(item.title).font(.cardTitle).foregroundStyle(Palette.ink)
-                    .lineLimit(2).multilineTextAlignment(.leading)
-                HStack(spacing: 6) {
-                    AvatarView(user: store.user(item.ownerID), size: 24)
-                    Text(item.ownerID == store.meID ? "You" : store.user(item.ownerID).name).font(.app(13, .semibold)).foregroundStyle(Palette.ink)
-                    Spacer(minLength: 0)
-                    Image(systemName: "mappin.and.ellipse").font(.system(size: 11))
-                    Text(item.distance).font(.app(13))
-                }
-                .foregroundStyle(Palette.muted)
-            }
-            .padding(14)
+            .padding(.horizontal, 14).padding(.bottom, 14)
         }
         .card()
     }
@@ -163,7 +115,6 @@ struct OfferDetailView: View {
             } content: {
                 HStack(spacing: 8) {
                     Pill(text: r.category.rawValue, symbol: r.category.symbol, tint: r.category.gradient.0)
-                    Pill(text: "Free", symbol: "gift.fill")
                     if r.isGiven { Pill(text: "Given away", symbol: "checkmark.seal.fill", tint: Palette.primary) }
                     else if r.reservedByID != nil { Pill(text: "Reserved", symbol: "lock.fill", tint: Palette.muted) }
                 }

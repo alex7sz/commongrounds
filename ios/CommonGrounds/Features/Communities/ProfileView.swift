@@ -209,9 +209,9 @@ struct ProfileView: View {
                 divider
                 linkRow("newspaper.fill", Palette.moss, "My posts", posts, tab: .feed)
                 divider
-                linkRow("hand.raised.fill", Palette.plum, "I'm seeking", requests, tab: .wanted)
+                linkRow("hand.raised.fill", Palette.plum, "I'm seeking", requests, tab: .exchange, scope: 2)
                 divider
-                linkRow("gift.fill", Palette.terracotta, "My offers", offered, tab: .offers)
+                linkRow("gift.fill", Palette.terracotta, "My offers", offered, tab: .exchange, scope: 1)
             }
             .card()
         }
@@ -256,8 +256,8 @@ struct ProfileView: View {
 
     private var divider: some View { Rectangle().fill(Palette.line).frame(height: 1).padding(.leading, 62) }
 
-    private func linkRow(_ symbol: String, _ tint: Color, _ title: String, _ count: Int, tab: AppTab) -> some View {
-        Button { store.tab = tab; close() } label: {
+    private func linkRow(_ symbol: String, _ tint: Color, _ title: String, _ count: Int, tab: AppTab, scope: Int? = nil) -> some View {
+        Button { store.exchangeScope = scope; store.tab = tab; close() } label: {
             HStack(spacing: 14) {
                 Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
                     .frame(width: 36, height: 36).background(tint.opacity(0.14), in: Circle())
