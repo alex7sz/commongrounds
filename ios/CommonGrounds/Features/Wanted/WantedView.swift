@@ -1,15 +1,16 @@
 import SwiftUI
 
-struct SkillsView: View {
+struct WantedView: View {
     @Environment(Store.self) private var store
-    @State private var categories: Set<SkillCategory> = []
+    @State private var categories: Set<WantedCategory> = []
     @State private var scope = 0   // 0 all, 1 I'm helping, 2 my requests
     @State private var query = ""
     @State private var showCreate = false
+    @State private var scrolling = false
     @State private var showFilter = false
 
-    private var requests: [SkillRequest] {
-        store.skills.filter { store.active.contains($0.communityID) }
+    private var requests: [WantedRequest] {
+        store.wanted.filter { store.active.contains($0.communityID) }
             .filter {
                 switch scope {
                 case 1: return $0.helperIDs.contains(store.meID) || $0.pendingHelperIDs.contains(store.meID)
@@ -30,60 +31,60 @@ struct SkillsView: View {
         NavigationStack {
             ScreenFrame {
                 ZStack(alignment: .bottomTrailing) {
-                    ScrollView {
-                        LazyVStack(spacing: 12) {
-                            ScopeTabs(titles: ["All", "I'm helping", "My requests"], selection: $scope)
-                            if scope == 0 {
-                                SearchFilterRow(placeholder: "Search what's needed", query: $query) {
-                                    Button { showFilter = true } label: { FilterIcon(active: filtersActive) }.buttonStyle(.plain)
-                                        .popover(isPresented: $showFilter) { FilterPopover(mineOnly: .constant(false), categories: $categories) }
-                                }
-                                ActiveFilters(active: filtersActive, onClear: { categories = [] }) {
-                                    ForEach(SkillCategory.allCases.filter { categories.contains($0) }) { Pill(text: $0.rawValue, symbol: $0.symbol, tint: $0.tint) }
-                                }
-                            }
-                            if requests.isEmpty {
-                                switch scope {
-                                case 1: EmptyState(symbol: "hand.raised", title: "Not helping yet", message: "Tap \"I can help\" on a request to get started.")
-                                case 2: EmptyState(symbol: "magnifyingglass", title: "No requests yet", message: "Tap + to ask for something your charity or neighbors need.")
-                                default: EmptyState(symbol: "hand.raised", title: "Nothing wanted here", message: "Is your charity or neighbor searching for something? Post it.")
-                                }
-                            }
-                            ForEach(requests) { r in
-                                NavigationLink(value: r.id) { SkillCard(skillID: r.id) }.buttonStyle(.plain)
-                            }
+                    VStack(spacing: 0) {
+                        ScopeHeader(titles: ["All", "I'm helping", "My requests"], selection: $scope,
+                                    searchPlaceholder: "Search what's needed", query: $query,
+                                    filtersActive: filtersActive, onClear: { categories = [] }) {
+                            Button { showFilter = true } label: { FilterIcon(active: filtersActive) }.buttonStyle(.plain)
+                                .popover(isPresented: $showFilter) { FilterPopover(mineOnly: .constant(false), categories: $categories) }
+                        } pills: {
+                            ForEach(WantedCategory.allCases.filter { categories.contains($0) }) { Pill(text: $0.rawValue, symbol: $0.symbol, tint: $0.tint) }
                         }
-                        .padding(.vertical, 14).padding(.bottom, 70)
-                        .animation(nil, value: scope)
+                        ScrollView {
+                            LazyVStack(spacing: 14) {
+                                if requests.isEmpty {
+                                    switch scope {
+                                    case 1: EmptyState(symbol: "hand.raised", title: "Not helping yet", message: "Tap \"I can help\" on a request to get started.")
+                                    case 2: EmptyState(symbol: "magnifyingglass", title: "No requests yet", message: "Tap + to ask for something your charity or neighbors need.")
+                                    default: EmptyState(symbol: "hand.raised", title: "Nothing wanted here", message: "Is your charity or neighbor searching for something? Post it.")
+                                    }
+                                }
+                                ForEach(requests) { r in
+                                    NavigationLink(value: r.id) { WantedCard(wantedID: r.id) }.buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.top, 2).padding(.bottom, 80)
+                            .trackScrollOffset()
+                            .animation(nil, value: scope)
+                        }
                     }
-                    Button { showCreate = true } label: {
-                        Image(systemName: "plus").font(.system(size: 24, weight: .semibold)).foregroundStyle(Palette.onPrimary)
-                            .frame(width: 58, height: 58).background(Palette.primary, in: Circle())
-                            .shadow(color: Palette.primary.opacity(0.35), radius: 10, y: 5)
-                    }
-                    .buttonStyle(.plain).accessibilityLabel("Post a request")
-                    .padding(.trailing, 18).padding(.bottom, 14)
+                    FAB(label: "New request", hidden: scrolling) { showCreate = true }
                 }
+                .onScrollActivity($scrolling)
             }
-            .navigationDestination(for: String.self) { SkillDetailView(skillID: $0) }
-            .navigationDestination(isPresented: $showCreate) { CreateSkillView() }
+            .navigationDestination(for: String.self) { WantedDetailView(wantedID: $0) }
+            .navigationDestination(isPresented: $showCreate) { CreateWantedView() }
         }
     }
 }
 
-struct SkillCard: View {
+struct WantedCard: View {
     @Environment(Store.self) private var store
-    let skillID: String
+    let wantedID: String
 
     var body: some View {
-        if let s = store.skills.first(where: { $0.id == skillID }) {
+        if let s = store.wanted.first(where: { $0.id == wantedID }) {
             let helped = s.helperIDs.contains(store.meID)
             let pending = s.pendingHelperIDs.contains(store.meID)
             let mine = s.requesterID == store.meID
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
-                    Image(systemName: s.category.symbol).font(.system(size: 18, weight: .semibold)).foregroundStyle(s.category.tint)
-                        .frame(width: 44, height: 44).background(s.category.tint.opacity(0.15), in: Circle())
+                    // the charity's logo, or the profile picture of the neighbor who asks
+                    if let org = s.organization {
+                        OrgLogo(name: org, size: 44)
+                    } else {
+                        AvatarView(user: store.user(s.requesterID), size: 44)
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.organization ?? (mine ? "You" : store.user(s.requesterID).name))
                             .font(.app(14, .semibold)).foregroundStyle(Palette.ink)
@@ -92,35 +93,47 @@ struct SkillCard: View {
                     Spacer()
                     if s.isFulfilled { Pill(text: "Fulfilled", symbol: "checkmark.seal.fill", tint: Palette.primary) }
                 }
-                Text(s.title).font(.app(19, .heavy)).foregroundStyle(Palette.ink)
-                Text(s.details).font(.app(14)).foregroundStyle(Palette.muted).lineLimit(2)
+                Text(s.title).font(.cardTitle).foregroundStyle(Palette.ink)
 
-                VStack(alignment: .leading, spacing: 6) {
+                // one line of facts, like on the event cards
+                HStack(spacing: 4) {
+                    Image(systemName: "clock")
+                    Text(s.when).lineLimit(1)
                     if !s.place.isEmpty {
-                        Label(s.place, systemImage: "mappin.and.ellipse")
+                        Text("·")
+                        Image(systemName: "mappin.and.ellipse")
+                        Text(s.place).lineLimit(1)
                     }
-                    Label(s.when, systemImage: "clock")
                 }
-                .font(.app(13)).foregroundStyle(Palette.ink).labelStyle(TintedIconLabel(tint: s.category.tint))
+                .font(.app(13)).foregroundStyle(Palette.muted)
 
-                VStack(alignment: .leading, spacing: 6) {
-                    CheckpointBar(emojis: s.checkpointEmojis, tint: s.category.tint, helpers: s.helperIDs.count, needed: s.needed)
-                    Text(s.isFulfilled ? "Fulfilled · thank you to everyone who helped" : "\(s.helperIDs.count) of \(s.needed) helping").font(.app(12, .semibold)).foregroundStyle(Palette.muted)
-                }
+                CheckpointBar(emojis: s.checkpointEmojis, tint: s.category.tint, helpers: s.helperIDs.count, needed: s.needed)
+                    .padding(.top, 2)
 
-                if mine {
-                    if !s.pendingHelperIDs.isEmpty && !s.isFulfilled {
-                        Label("\(s.pendingHelperIDs.count) offer\(s.pendingHelperIDs.count == 1 ? "" : "s") to confirm in Chats", systemImage: "bubble.left.fill")
-                            .font(.app(13, .semibold)).foregroundStyle(Palette.primary)
+                // bottom row like the event cards: who is in, and the action
+                HStack {
+                    if s.helperIDs.isEmpty {
+                        Text(s.isFulfilled ? "Fulfilled" : "0 of \(s.needed) helping").font(.app(13)).foregroundStyle(Palette.muted)
+                    } else {
+                        AvatarStack(users: s.helperIDs.map { store.user($0) }, size: 28)
+                        Text(s.isFulfilled ? "Fulfilled" : "\(s.helperIDs.count) of \(s.needed) helping").font(.app(13)).foregroundStyle(Palette.muted)
                     }
-                } else if !s.isFulfilled || helped || pending {
-                    Button { store.offerHelp(s.id) } label: {
-                        Text(helped ? "Helped ✓" : pending ? "Open chat" : "I can help")
-                            .font(.app(15, .bold)).frame(maxWidth: .infinity).padding(.vertical, 11)
-                            .foregroundStyle(helped || pending ? Palette.primary : Palette.onPrimary)
-                            .background(helped || pending ? Palette.primary.opacity(0.12) : Palette.primary, in: Capsule())
+                    Spacer()
+                    if mine {
+                        if !s.pendingHelperIDs.isEmpty && !s.isFulfilled {
+                            Label("\(s.pendingHelperIDs.count) to confirm", systemImage: "bubble.left.fill")
+                                .font(.app(13, .semibold)).foregroundStyle(Palette.primary)
+                        }
+                    } else if !s.isFulfilled || helped || pending {
+                        Button { store.offerHelp(s.id) } label: {
+                            Text(helped ? "Helped ✓" : pending ? "Open chat" : "I can help")
+                                .font(.app(14, .bold))
+                                .foregroundStyle(helped || pending ? Palette.primary : Palette.onPrimary)
+                                .padding(.horizontal, 18).padding(.vertical, 9)
+                                .background(helped || pending ? Palette.primary.opacity(0.12) : Palette.primary, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
             .padding(16).frame(maxWidth: .infinity, alignment: .leading).card().padding(.horizontal, 16)
@@ -128,42 +141,44 @@ struct SkillCard: View {
     }
 }
 
-struct SkillDetailView: View {
+struct WantedDetailView: View {
     @Environment(Store.self) private var store
-    let skillID: String
+    let wantedID: String
     @State private var showEdit = false
 
     var body: some View {
-        if let s = store.skills.first(where: { $0.id == skillID }) {
+        if let s = store.wanted.first(where: { $0.id == wantedID }) {
             let mine = s.requesterID == store.meID
             let helped = s.helperIDs.contains(store.meID)
             let pending = s.pendingHelperIDs.contains(store.meID)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    ZStack {
-                        LinearGradient(colors: [s.category.tint, s.category.tint.opacity(0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        Image(systemName: s.category.symbol).font(.system(size: 84, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
-                    }
-                    .frame(height: 220)
-
+            DetailScaffold {
+                SymbolBanner(symbol: s.category.symbol, colors: (s.category.tint, s.category.tint.opacity(0.55)))
+            } content: {
                     VStack(alignment: .leading, spacing: 18) {
                         HStack(spacing: 8) {
                             Pill(text: s.category.rawValue, symbol: s.category.symbol, tint: s.category.tint)
                             if s.isFulfilled { Pill(text: "Fulfilled", symbol: "checkmark.seal.fill", tint: Palette.primary) }
                         }
-                        Text(s.title).font(.app(26, .heavy)).foregroundStyle(Palette.ink)
+                        Text(s.title).font(.screenTitle).foregroundStyle(Palette.ink)
 
                         VStack(alignment: .leading, spacing: 10) {
-                            row("person.fill", "Wanted by \(s.organization ?? (mine ? "you" : store.user(s.requesterID).name))")
-                            if !s.place.isEmpty { row("mappin.and.ellipse", s.place) }
-                            row("clock", s.when)
-                            row(store.community(s.communityID)?.symbol ?? "leaf.fill", store.community(s.communityID)?.name ?? "")
+                            if let org = s.organization {
+                                HStack(spacing: 10) {
+                                    OrgLogo(name: org, size: 26)
+                                    Text("Wanted by \(org)").font(.app(15)).foregroundStyle(Palette.ink)
+                                }
+                            } else {
+                                PersonRow(user: store.user(s.requesterID), label: "Wanted by")
+                            }
+                            if !s.place.isEmpty { InfoRow(symbol: "mappin.and.ellipse", text: s.place) }
+                            InfoRow(symbol: "clock", text: s.when)
+                            InfoRow(symbol: store.community(s.communityID)?.symbol ?? "leaf.fill", text: store.community(s.communityID)?.name ?? "")
                         }
 
                         Text(s.details).font(.app(16)).foregroundStyle(Palette.ink).lineSpacing(4)
 
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Helping").font(.app(18, .bold)).foregroundStyle(Palette.ink)
+                            Text("Helping").font(.sectionTitle).foregroundStyle(Palette.ink)
                             CheckpointBar(emojis: s.checkpointEmojis, tint: s.category.tint, helpers: s.helperIDs.count, needed: s.needed)
                             Text("\(s.helperIDs.count) of \(s.needed) helping").font(.app(13, .semibold)).foregroundStyle(Palette.muted)
                             if !s.helperIDs.isEmpty {
@@ -188,7 +203,7 @@ struct SkillDetailView: View {
                             }
                             if !s.pendingHelperIDs.isEmpty && !s.isFulfilled {
                                 VStack(alignment: .leading, spacing: 10) {
-                                    Text("Offers to confirm").font(.app(18, .bold)).foregroundStyle(Palette.ink)
+                                    Text("Offers to confirm").font(.sectionTitle).foregroundStyle(Palette.ink)
                                     ForEach(s.pendingHelperIDs, id: \.self) { id in
                                         HStack(spacing: 12) {
                                             AvatarView(user: store.user(id), size: 40)
@@ -213,25 +228,14 @@ struct SkillDetailView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 16)
-                }
-                .padding(.bottom, 30)
             }
-            .background(Palette.cream)
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if mine { ToolbarItem(placement: .primaryAction) { Button("Edit") { showEdit = true } } }
             }
-            .navigationDestination(isPresented: $showEdit) { CreateSkillView(editingID: s.id) }
+            .navigationDestination(isPresented: $showEdit) { CreateWantedView(editingID: s.id) }
         }
     }
 
-    private func row(_ symbol: String, _ text: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol).foregroundStyle(Palette.primary).frame(width: 26)
-            Text(text).font(.app(15)).foregroundStyle(Palette.ink)
-        }
-    }
 }
 
 /// Progress bar with 4 emoji checkpoints at 25 / 50 / 75 / 100 %. Reached ones are in colour, open ones greyed out.
@@ -321,7 +325,7 @@ struct EmojiPickerSheet: View {
 
                     ForEach(Self.groups, id: \.0) { group in
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(group.0).font(.app(13, .bold)).foregroundStyle(Palette.muted)
+                            Text(group.0).font(.fieldLabel).foregroundStyle(Palette.muted)
                             LazyVGrid(columns: columns, spacing: 6) {
                                 ForEach(group.1, id: \.self) { e in
                                     Button { onPick(e); dismiss() } label: {
@@ -360,14 +364,14 @@ private struct TintedIconLabel: LabelStyle {
 }
 
 /// Pushed screen (not a sheet) that mirrors the detail page: category hero on top, then the same info rows as inline fields.
-struct CreateSkillView: View {
+struct CreateWantedView: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     /// Set when editing one of your own requests.
     var editingID: String? = nil
     @State private var title = ""
     @State private var details = ""
-    @State private var category: SkillCategory = .food
+    @State private var category: WantedCategory = .food
     @State private var communityID = ""
     @State private var when = ""
     @State private var place = ""
@@ -382,38 +386,30 @@ struct CreateSkillView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                hero
+                CreateHero(symbol: category.symbol, colors: (category.tint, category.tint.opacity(0.55)))
                 VStack(alignment: .leading, spacing: 22) {
                     categoryPicker
 
                     TextField("What are you searching for?", text: $title, axis: .vertical)
-                        .font(.app(26, .heavy)).foregroundStyle(Palette.ink)
+                        .font(.screenTitle).foregroundStyle(Palette.ink)
                         .focused($titleFocused).lineLimit(1...3)
 
                     VStack(alignment: .leading, spacing: 4) {
-                        fieldRow("person.fill") { TextField("Charity or organization (optional)", text: $organization) }
-                        fieldRow("mappin.and.ellipse") { TextField("Where? Drop-off or meeting place", text: $place) }
-                        fieldRow("clock") { TextField("When? e.g. Sat 10–14", text: $when) }
-                        fieldRow("person.2.fill") {
+                        CreateRow(symbol: "person.fill") { TextField("Charity or organization (optional)", text: $organization) }
+                        CreateRow(symbol: "mappin.and.ellipse") { TextField("Where? Drop-off or meeting place", text: $place) }
+                        CreateRow(symbol: "clock") { TextField("When? e.g. Sat 10–14", text: $when) }
+                        CreateRow(symbol: "person.2.fill") {
                             Stepper(value: $needed, in: 1...50) {
                                 Text("\(needed) helper\(needed == 1 ? "" : "s") needed").font(.app(15)).foregroundStyle(Palette.ink)
                             }
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Post in").font(.app(13, .bold)).foregroundStyle(Palette.muted)
-                        communityPicker
-                    }
+                    FieldLabel(title: "Post in") { CommunityPicker(selection: $communityID) }
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Progress emojis").font(.app(13, .bold)).foregroundStyle(Palette.muted)
-                        emojiPicker
-                    }
+                    FieldLabel(title: "Progress emojis") { emojiPicker }
 
-                    TextField("Describe what you need: quantity, condition, what NOT to bring …", text: $details, axis: .vertical)
-                        .font(.app(16)).lineLimit(4...10)
-                        .padding(14).background(Palette.sand, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    DescriptionBox(placeholder: "Describe what you need: quantity, condition, what NOT to bring …", text: $details)
                 }
                 .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 24)
             }
@@ -421,25 +417,19 @@ struct CreateSkillView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(Palette.cream)
         .navigationTitle(editingID == nil ? "New request" : "Edit request").navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            PrimaryButton(title: editingID == nil ? "Post request" : "Save changes", symbol: editingID == nil ? "paperplane.fill" : "checkmark", tint: canPost ? Palette.primary : Palette.muted.opacity(0.5)) {
-                let t = title.trimmingCharacters(in: .whitespaces)
-                if let editingID {
-                    store.updateSkill(editingID, title: t, details: details, category: category, communityID: communityID,
-                                      when: when, place: place, organization: organization.isEmpty ? nil : organization, needed: needed, emojis: chosenEmojis)
-                } else {
-                    store.createSkill(title: t, details: details, category: category, communityID: communityID,
-                                      when: when, place: place, organization: organization.isEmpty ? nil : organization, needed: needed, emojis: chosenEmojis)
-                }
-                dismiss()
+        .createBottomBar(editingID == nil ? "Post request" : "Save changes", symbol: editingID == nil ? "paperplane.fill" : "checkmark", enabled: canPost) {
+            let t = title.trimmingCharacters(in: .whitespaces)
+            if let editingID {
+                store.updateWanted(editingID, title: t, details: details, category: category, communityID: communityID,
+                                  when: when, place: place, organization: organization.isEmpty ? nil : organization, needed: needed, emojis: chosenEmojis)
+            } else {
+                store.createWanted(title: t, details: details, category: category, communityID: communityID,
+                                  when: when, place: place, organization: organization.isEmpty ? nil : organization, needed: needed, emojis: chosenEmojis)
             }
-            .disabled(!canPost)
-            .padding(.horizontal, 16).padding(.vertical, 10)
-            .background(Palette.cream)
-            .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
+            dismiss()
         }
         .onAppear {
-            if let id = editingID, let s = store.skills.first(where: { $0.id == id }), title.isEmpty {
+            if let id = editingID, let s = store.wanted.first(where: { $0.id == id }), title.isEmpty {
                 title = s.title; details = s.details; category = s.category; communityID = s.communityID
                 when = s.when; place = s.place; organization = s.organization ?? ""; needed = s.needed
                 if let e = s.emojis, e.count == 4 { custom = e }
@@ -450,21 +440,10 @@ struct CreateSkillView: View {
         }
     }
 
-    private var hero: some View {
-        ZStack {
-            LinearGradient(colors: [category.tint, category.tint.opacity(0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Image(systemName: category.symbol).font(.system(size: 64, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
-                .id(category)
-                .transition(.scale(scale: 0.8).combined(with: .opacity))
-        }
-        .frame(height: 140)
-        .animation(.snappy(duration: 0.25), value: category)
-    }
-
     private var categoryPicker: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(SkillCategory.allCases) { c in
+                ForEach(WantedCategory.allCases) { c in
                     CategoryChip(title: c.rawValue, symbol: c.symbol, tint: c.tint, selected: category == c) { category = c }
                 }
             }
@@ -508,24 +487,5 @@ struct CreateSkillView: View {
 
     private struct SlotID: Identifiable { let id: Int }
 
-    private var communityPicker: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(store.joinedCommunities) { c in
-                    CategoryChip(title: c.name, symbol: c.symbol, tint: Palette.primary, selected: communityID == c.id) { communityID = c.id }
-                }
-            }
-            .padding(.horizontal, 16)
-        }
-        .padding(.horizontal, -16)
-    }
 
-    private func fieldRow<C: View>(_ symbol: String, @ViewBuilder _ content: () -> C) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol).foregroundStyle(Palette.primary).frame(width: 26)
-            content().font(.app(15))
-        }
-        .padding(.vertical, 10)
-        .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
-    }
 }

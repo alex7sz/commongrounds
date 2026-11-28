@@ -1,5 +1,5 @@
 import XCTest
-@testable import CommunityApp
+@testable import CommonGrounds
 
 /// A tiny fake backend. `/me/communities` answers with the membership at the moment the request arrives,
 /// but can deliver the answer late, like a slow refresh that was already running.

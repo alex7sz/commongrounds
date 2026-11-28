@@ -12,7 +12,7 @@ struct TopHeader: View {
             ZStack {
                 HStack(alignment: .center, spacing: 8) {
                     Image("LogoMark").resizable().scaledToFit().frame(width: 26, height: 26)
-                    Text("common ground").font(.app(22, .bold)).tracking(-0.6).foregroundStyle(Palette.ink)
+                    Text("common grounds").font(.app(22, .bold)).tracking(-0.6).foregroundStyle(Palette.ink)
                         .baselineOffset(1.5)
                 }
                 HStack {

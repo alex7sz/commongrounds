@@ -104,7 +104,7 @@ struct CommunityFinderView: View {
             .navigationTitle("Find communities").navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Palette.cream, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { CloseToolbarButton { dismiss() } }
             .sheet(isPresented: $showCreate) { CreateCommunityView() }
             .alert("You're the only admin", isPresented: Binding(
                 get: { store.leaveBlockedID != nil }, set: { if !$0 { store.leaveBlockedID = nil } }),
@@ -141,7 +141,7 @@ struct CommunityFinderView: View {
                 Button { showCreate = true } label: {
                     Image(systemName: "plus").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.onPrimary)
                         .frame(width: 46, height: 46)
-                        .background(Palette.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(Palette.primary, in: RoundedRectangle(cornerRadius: Radius.field, style: .continuous))
                 }
                 .accessibilityLabel("Start a new community")
             }
@@ -161,7 +161,7 @@ struct CommunityFinderView: View {
             mapView
                 .frame(height: Self.mapFullHeight)
                 .frame(height: mapShownHeight)
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
                 .allowsHitTesting(!mapIsCompact)
                 .overlay {
                     if mapIsCompact {

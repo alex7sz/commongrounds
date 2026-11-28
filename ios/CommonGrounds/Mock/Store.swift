@@ -24,7 +24,7 @@ final class Store {
     var chatPath: [String] = []
     /// Chat shown as a sheet over the current screen (used by "I can help", so the user stays in context).
     var presentedChatID: String?
-    var draftHelpSkillID: String?
+    var draftHelpRequestID: String?
 
     /// "me" in mock mode, the backend user id in live mode.
     var meID = "me"
@@ -36,10 +36,11 @@ final class Store {
     /// Explicitly picked communities. Empty = no filter = everything.
     var selected: Set<String> = []
     var events = MockData.events
-    var skills = MockData.skills
-    var resources = MockData.resources
+    var wanted = MockData.wanted
+    var offers = MockData.offers
     var chats = MockData.chats
     var impactTags = ImpactMetric.defaults
+    var typingUserIDs: Set<String> = []
     /// Set when leaving a community was refused because I am its only admin; the finder explains what to do.
     var leaveBlockedID: String?
 
@@ -59,6 +60,7 @@ final class Store {
     @ObservationIgnored var appliedRefreshSeq = 0
     @ObservationIgnored var refreshTask: Task<Void, Never>?
     @ObservationIgnored var pollTask: Task<Void, Never>?
+    @ObservationIgnored var liveChatSocket: LiveChatSocket?
 
     init() { loadProfile() }
 
@@ -68,7 +70,7 @@ final class Store {
     func community(_ id: String) -> Community? { communities.first { $0.id == id } }
     func event(_ id: String) -> Event? { events.first { $0.id == id } }
     func chat(_ id: String) -> Chat? { chats.first { $0.id == id } }
-    func resource(_ id: String) -> ResourceItem? { resources.first { $0.id == id } }
+    func offer(_ id: String) -> OfferItem? { offers.first { $0.id == id } }
     var joinedCommunities: [Community] { joined.compactMap { community($0) } }
 
     /// Communities whose content is shown. Nothing picked means all joined communities.
@@ -262,12 +264,12 @@ final class Store {
         show("Event created")
     }
 
-    // MARK: Skills
+    // MARK: Wanted
     /// Live mode only: join/leave through the backend. Mock mode uses the chat flow in `offerHelp`.
     private func liveToggleHelp(_ id: String) {
-        guard let s = skills.first(where: { $0.id == id }) else { return }
+        guard let s = wanted.first(where: { $0.id == id }) else { return }
         let helping = s.helperIDs.contains(meID)
-        perform(helping ? "You're no longer helping" : "Thanks! You joined the help group") {
+        perform(helping ? "You're no longer helping" : "Thanks for helping!") {
             try await $0.send("/events/\(id)/\(helping ? "leave" : "join")")
         }
     }
@@ -275,41 +277,41 @@ final class Store {
     /// the requester confirms with "Help done" in that chat.
     func offerHelp(_ id: String) {
         if isLive { liveToggleHelp(id); return }
-        guard let i = skills.firstIndex(where: { $0.id == id }) else { return }
-        guard skills[i].requesterID != meID, !skills[i].isFulfilled || chat("chat-\(id)-\(meID)") != nil else { return }
+        guard let i = wanted.firstIndex(where: { $0.id == id }) else { return }
+        guard wanted[i].requesterID != meID, !wanted[i].isFulfilled || chat("chat-\(id)-\(meID)") != nil else { return }
         let chatID = "chat-\(id)-\(meID)"
         // Nothing is saved yet: the chat only becomes real once the first message is sent.
-        if chat(chatID) == nil { draftHelpSkillID = id }
+        if chat(chatID) == nil { draftHelpRequestID = id }
         presentChat(chatID)
     }
     /// Not-yet-saved chat for an "I can help" tap.
     func draftChat(_ id: String) -> Chat? {
-        guard let sid = draftHelpSkillID, id == "chat-\(sid)-\(meID)", let s = skills.first(where: { $0.id == sid }) else { return nil }
-        return Chat(id: id, title: s.title, subtitle: "with \(user(s.requesterID).firstName)", kind: .skill,
+        guard let sid = draftHelpRequestID, id == "chat-\(sid)-\(meID)", let s = wanted.first(where: { $0.id == sid }) else { return nil }
+        return Chat(id: id, title: s.title, subtitle: "with \(user(s.requesterID).firstName)", kind: .wanted,
                     communityID: s.communityID, memberIDs: [meID, s.requesterID], messages: [],
                     symbol: s.category.symbol, tint: s.category.tint, helpID: sid, helperID: meID)
     }
     private func commitDraft(_ id: String) {
-        guard let d = draftChat(id), let sid = d.helpID, let i = skills.firstIndex(where: { $0.id == sid }) else { return }
+        guard let d = draftChat(id), let sid = d.helpID, let i = wanted.firstIndex(where: { $0.id == sid }) else { return }
         chats.insert(d, at: 0)
-        if !skills[i].helperIDs.contains(meID) { skills[i].pendingHelperIDs.append(meID) }
-        draftHelpSkillID = nil
+        if !wanted[i].helperIDs.contains(meID) { wanted[i].pendingHelperIDs.append(meID) }
+        draftHelpRequestID = nil
     }
     /// Requester taps "Help done" in a chat: the helper is confirmed and the counter goes up.
     func confirmHelp(chatID: String) {
         guard let c = chat(chatID), let sid = c.helpID, let helper = c.helperID,
-              let i = skills.firstIndex(where: { $0.id == sid }), skills[i].requesterID == meID else { return }
-        skills[i].pendingHelperIDs.removeAll { $0 == helper }
-        if !skills[i].helperIDs.contains(helper) { skills[i].helperIDs.append(helper) }
+              let i = wanted.firstIndex(where: { $0.id == sid }), wanted[i].requesterID == meID else { return }
+        wanted[i].pendingHelperIDs.removeAll { $0 == helper }
+        if !wanted[i].helperIDs.contains(helper) { wanted[i].helperIDs.append(helper) }
         updateChat(chatID) { $0.messages.append(Message(senderID: meID, text: "Help done ✓ Thank you so much!", date: Date())) }
         show("Marked as done. Thank you!")
     }
     func canConfirmHelp(chatID: String) -> Bool {
         guard let c = chat(chatID), let sid = c.helpID, let helper = c.helperID,
-              let s = skills.first(where: { $0.id == sid }) else { return false }
+              let s = wanted.first(where: { $0.id == sid }) else { return false }
         return s.requesterID == meID && s.pendingHelperIDs.contains(helper)
     }
-    func createSkill(title: String, details: String, category: SkillCategory, communityID: String, when: String, place: String = "", organization: String? = nil, needed: Int = 1, emojis: [String]? = nil) {
+    func createWanted(title: String, details: String, category: WantedCategory, communityID: String, when: String, place: String = "", organization: String? = nil, needed: Int = 1, emojis: [String]? = nil) {
         if isLive {
             // A need. The free-text "when"/"place" have no columns yet, so they go into the description.
             let text = [details, when.isEmpty ? "" : "When: \(when)", organization.map { "Organization: \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
@@ -322,41 +324,41 @@ final class Store {
         }
         let id = "s-" + UUID().uuidString.prefix(6)
         let chatID = "chat-" + id
-        skills.insert(SkillRequest(id: id, title: title, details: details.isEmpty ? "Every donation helps!" : details, category: category,
+        wanted.insert(WantedRequest(id: id, title: title, details: details.isEmpty ? "Every donation helps!" : details, category: category,
                                    requesterID: meID, communityID: communityID, when: when.isEmpty ? "Flexible" : when,
                                    helperIDs: [], needed: needed, chatID: chatID, emojis: emojis,
                                    organization: organization, place: place), at: 0)
-        show("Your request is live")
+        show("Request posted")
     }
 
     /// The requester edits their own request. Helpers and chats stay as they are.
-    func updateSkill(_ id: String, title: String, details: String, category: SkillCategory, communityID: String,
+    func updateWanted(_ id: String, title: String, details: String, category: WantedCategory, communityID: String,
                      when: String, place: String, organization: String?, needed: Int, emojis: [String]? = nil) {
         if isLive { show("Editing isn't available on the server yet"); return }
-        guard let i = skills.firstIndex(where: { $0.id == id }), skills[i].requesterID == meID else { return }
-        skills[i].title = title
-        skills[i].details = details.isEmpty ? "Every donation helps!" : details
-        skills[i].category = category
-        skills[i].communityID = communityID
-        skills[i].when = when.isEmpty ? "Flexible" : when
-        skills[i].place = place
-        skills[i].organization = organization
-        skills[i].needed = needed
-        skills[i].emojis = emojis
+        guard let i = wanted.firstIndex(where: { $0.id == id }), wanted[i].requesterID == meID else { return }
+        wanted[i].title = title
+        wanted[i].details = details.isEmpty ? "Every donation helps!" : details
+        wanted[i].category = category
+        wanted[i].communityID = communityID
+        wanted[i].when = when.isEmpty ? "Flexible" : when
+        wanted[i].place = place
+        wanted[i].organization = organization
+        wanted[i].needed = needed
+        wanted[i].emojis = emojis
         show("Request updated")
     }
 
     func markFulfilled(_ id: String) {
         if isLive { show("Closing requests isn't available on the server yet"); return }
-        guard let i = skills.firstIndex(where: { $0.id == id }), skills[i].requesterID == meID else { return }
-        skills[i].closed = true
+        guard let i = wanted.firstIndex(where: { $0.id == id }), wanted[i].requesterID == meID else { return }
+        wanted[i].closed = true
         show("Marked as fulfilled. Thank you!")
     }
 
     // MARK: Resources
     func claim(_ id: String) {
-        guard let i = resources.firstIndex(where: { $0.id == id }) else { return }
-        let r = resources[i]
+        guard let i = offers.firstIndex(where: { $0.id == id }) else { return }
+        let r = offers[i]
         if isLive {
             // Claim the offer, then open the private chat with its owner and say hi.
             let owner = user(r.ownerID).firstName
@@ -371,10 +373,10 @@ final class Store {
             }
             return
         }
-        resources[i].reservedByID = meID
+        offers[i].reservedByID = meID
         let chatID = "chat-" + id
         if chat(chatID) == nil {
-            chats.insert(Chat(id: chatID, title: r.title, subtitle: "with \(user(r.ownerID).firstName)", kind: .resource,
+            chats.insert(Chat(id: chatID, title: r.title, subtitle: "with \(user(r.ownerID).firstName)", kind: .offered,
                               communityID: r.communityID, memberIDs: [meID, r.ownerID],
                               messages: [Message(senderID: meID, text: "Hi \(user(r.ownerID).firstName)! Is the \(r.title.lowercased()) still available? I'd love to pick it up.", date: Date())],
                               symbol: r.category.symbol, tint: r.category.gradient.0), at: 0)
@@ -382,27 +384,27 @@ final class Store {
         show("Reserved. Say hi to \(user(r.ownerID).firstName)!")
         openChat(chatID)
     }
-    func createResource(title: String, details: String, category: ResourceCategory, communityID: String) {
+    func createOffer(title: String, details: String, category: OfferCategory, communityID: String) {
         if isLive {
             // An offer for one person.
             let body = PostCreateBody(kind: "offer", name: title, description: details.isEmpty ? nil : details,
                                       type: category.apiValue, capacity: 1)
-            perform("Your offer is live") {
+            perform("Offer posted") {
                 let _: APIPost = try await $0.request("/communities/\(self.serverID(community: communityID))/events", method: "POST", body: body)
             }
             return
         }
         let id = "r-" + UUID().uuidString.prefix(6)
-        resources.insert(ResourceItem(id: id, title: title, details: details.isEmpty ? "Free to a good home." : details,
+        offers.insert(OfferItem(id: id, title: title, details: details.isEmpty ? "Free to a good home." : details,
                                       category: category, ownerID: meID, communityID: communityID,
                                       place: "Freimann", distance: "0.1 km", postedAgo: "Just now"), at: 0)
-        show("Your offer is live")
+        show("Offer posted")
     }
 
     // MARK: Chats
     func openChat(_ id: String) {
-        // ResourcesView opens "chat-<offer id>": in live mode that is the private chat with the offer's owner.
-        if isLive, chat(id) == nil, id.hasPrefix("chat-"), let r = resource(String(id.dropFirst(5))) {
+        // OfferedView opens "chat-<offer id>": in live mode that is the private chat with the offer's owner.
+        if isLive, chat(id) == nil, id.hasPrefix("chat-"), let r = offer(String(id.dropFirst(5))) {
             openDirectChat(with: r.ownerID)
             return
         }
@@ -481,7 +483,7 @@ extension Store {
         if isLive { UserDefaults.standard.set(true, forKey: onboardedKey) }
         tab = .feed
         onboardingPending = false
-        show("Welcome to Common Ground!")
+        show("Welcome to Common Grounds!")
     }
 }
 

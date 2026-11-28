@@ -15,7 +15,7 @@ struct ManageCommunityView: View {
                         HStack(spacing: 12) {
                             CommunityAvatar(community: c, size: 48)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(c.name).font(.app(20, .bold))
+                                Text(c.name).font(.sectionTitle)
                                 Text("\(c.members.formatted()) members").font(.app(13)).foregroundStyle(Palette.muted)
                             }
                             Spacer()
@@ -32,7 +32,7 @@ struct ManageCommunityView: View {
                 }
                 .background(Palette.cream)
                 .navigationTitle("Manage").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+                .toolbar { CloseToolbarButton { dismiss() } }
                 .sheet(isPresented: $showEdit) {
                     CreateCommunityView(editing: c, onDeleted: { dismiss() })
                 }

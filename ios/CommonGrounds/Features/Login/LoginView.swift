@@ -42,7 +42,7 @@ struct LoginView: View {
             if loading {
                 Color.black.opacity(0.25).ignoresSafeArea()
                 ProgressView().controlSize(.large).tint(Palette.primary)
-                    .padding(28).background(Palette.surface, in: RoundedRectangle(cornerRadius: 20))
+                    .padding(28).background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.card))
             }
         }
         .sheet(isPresented: $showEmail) {
@@ -55,7 +55,7 @@ struct LoginView: View {
     private var brand: some View {
         HStack(spacing: 8) {
             Image("LogoMark").resizable().scaledToFit().frame(width: 30, height: 30)
-            Text("common ground").font(.app(26, .bold)).tracking(-0.8).foregroundStyle(Palette.ink)
+            Text("common grounds").font(.app(26, .bold)).tracking(-0.8).foregroundStyle(Palette.ink)
                 .baselineOffset(1.5)
         }
     }
@@ -78,7 +78,7 @@ struct LoginView: View {
         Color.clear
             .frame(height: height)
             .overlay { Image(name).resizable().scaledToFill() }
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
     }
 
     /// The real Sign in with Apple flow (the identity token is exchanged with the backend by `AuthStore`).
@@ -189,7 +189,7 @@ struct EmailAuthView: View {
             }
             .background(Palette.cream)
             .navigationTitle("").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { CloseToolbarButton { dismiss() } }
         }
         .presentationDetents([.large])
     }
@@ -333,8 +333,8 @@ struct OnboardingView: View {
                                 .multilineTextAlignment(.center).lineLimit(2, reservesSpace: true)
                         }
                         .frame(maxWidth: .infinity).padding(.vertical, 18).padding(.horizontal, 8)
-                        .background(on ? Palette.primary.opacity(0.1) : Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(on ? Palette.primary : Palette.line, lineWidth: on ? 2 : 1))
+                        .background(on ? Palette.primary.opacity(0.1) : Palette.surface, in: RoundedRectangle(cornerRadius: Radius.compact, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: Radius.compact, style: .continuous).stroke(on ? Palette.primary : Palette.line, lineWidth: on ? 2 : 1))
                     }
                     .buttonStyle(.plain)
                 }
@@ -368,7 +368,7 @@ struct OnboardingView: View {
                 cityMap
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Or pick your city").font(.app(13, .bold)).foregroundStyle(Palette.muted)
+                    Text("Or pick your city").font(.fieldLabel).foregroundStyle(Palette.muted)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(cities) { c in
@@ -407,8 +407,8 @@ struct OnboardingView: View {
             }
         }
         .frame(height: 260)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Palette.line, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).stroke(Palette.line, lineWidth: 1))
     }
 
     private func labelPosition(_ c: Community) -> CLLocationCoordinate2D {

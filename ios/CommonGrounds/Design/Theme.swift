@@ -76,3 +76,25 @@ enum AppFonts {
     }
 }
 
+
+// MARK: - Shape and type scale (use these instead of loose numbers)
+
+enum Radius {
+    /// Big cards, photos and maps: events, offers, requests, community cards.
+    static let card: CGFloat = 24
+    /// Compact cards, buttons and tiles.
+    static let compact: CGFloat = 16
+    /// Text fields, search bars and small controls. Chips and pills are always capsules.
+    static let field: CGFloat = 14
+}
+
+extension Font {
+    /// Page title on detail and create screens.
+    static let screenTitle = Font.app(26, .heavy)
+    /// Section heading inside a screen.
+    static let sectionTitle = Font.app(18, .bold)
+    /// Title of a card.
+    static let cardTitle = Font.app(17, .bold)
+    /// Small caption above a form field.
+    static let fieldLabel = Font.app(13, .bold)
+}

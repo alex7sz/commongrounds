@@ -116,9 +116,7 @@ struct CreateCommunityView: View {
             .scrollDismissesKeyboard(.interactively)
             .background(Palette.cream)
             .navigationTitle(editing == nil ? "New community" : "Edit community").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            }
+            .toolbar { CloseToolbarButton { dismiss() } }
             .confirmationDialog("Delete \(editing?.name ?? "this community")?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete community", role: .destructive) {
                     if let editing { store.deleteCommunity(editing.id) }
@@ -298,7 +296,7 @@ struct CreateCommunityView: View {
                     .background(.thinMaterial, in: Capsule())
                     .padding(10).allowsHitTesting(false)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
     }
 
     private func addressRow(_ item: MKMapItem) -> some View {
@@ -363,7 +361,7 @@ struct CreateCommunityView: View {
             }
             if let pin { Marker(editing?.name ?? "", coordinate: pin).tint(Palette.terracotta) }
         }
-        .frame(height: 240).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .frame(height: 240).clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .overlay {
             if place == nil && rings == nil && pin == nil {
                 Text("Search for a place to see its outline").font(.app(13, .semibold)).foregroundStyle(Palette.muted)
@@ -497,6 +495,6 @@ struct CreateCommunityView: View {
     }
 
     private func label(_ t: String) -> some View {
-        Text(t).font(.app(13, .bold)).foregroundStyle(Palette.muted)
+        Text(t).font(.fieldLabel).foregroundStyle(Palette.muted)
     }
 }

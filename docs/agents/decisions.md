@@ -28,9 +28,11 @@ Team:
 6. **Communities have a kind** (city / neighborhood / interest). OpenStreetMap areas come later; outlines
    stay hard-coded in the app, linked by `communities.slug`.
 7. **Reactions are stored** per event and user; only 🎉 ❤️ 🤩 (`party`, `heart`, `wow`).
-8. **Chat is polled** (no WebSockets).
+8. **Chat uses a WebSocket while open**, with HTTP history/message endpoints retained for durable writes and reconnect recovery. Typing indicators are ephemeral and never persisted.
 
 Agent:
+- Chat notification preferences are local to the phone, while APNs device tokens are registered per user/device on the backend.
+- **Chat pushes (2026-11-28):** `POST /chats/{id}/messages` sends an APNs alert to the other members' devices as a background task (`notifications/apns.py`, token auth with a .p8 key over HTTP/2). Opt-in by config: without `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID` nothing is sent (local, tests, cloud until the key is set). `APNS_SANDBOX=1` for builds run from Xcode, unset for TestFlight/App Store (Xcode rewrites `aps-environment` to production when signing for distribution). A token belongs to one user: registering it removes it from others. Dead tokens (410 / BadDeviceToken) are deleted. Not yet done: tapping a push does not open the chat.
 - Statuses depend on the kind: events `planned → took_place | cancelled`, needs/offers
   `open → done | cancelled`. A posted event cannot change its status. The DB enforces both.
 - `capacity` counts accepted participants without the organizer; joining a full post gives 409. Offers

@@ -11,7 +11,7 @@ Views ──> Store ──> APIClient ──HTTPS/JSON──> routers ──raw 
           (mock data when not signed in)      own JWT (7 days) after Sign in with Apple
 ```
 - Cloud: Cloud Run service `api` (europe-west1, project `hackatum-2026`), Cloud SQL `app-db`,
-  Artifact Registry `backend`, Cloud Run Job `migrate`, secrets `DATABASE_URL`, `JWT_SECRET`,
+  Artifact Registry `backend`, Cloud Run Job `migrate`, secrets `DATABASE_URL`, `JWT_SECRET`, optional `APNS_KEY`/`APNS_KEY_ID`/`APNS_TEAM_ID` (push),
   `DB_PASSWORD` in Secret Manager. URL: https://api-267959416894.europe-west1.run.app
 - Local: `docker-compose.yml` runs db + flyway + backend on :8000 with `DEV_LOGIN=1`.
 
@@ -30,14 +30,14 @@ Views ──> Store ──> APIClient ──HTTPS/JSON──> routers ──raw 
 | Impact metrics | `modules/impact/` |
 | Backend tests (real DB, each test rolled back) | `backend/tests/` (`helpers.py` builders) |
 | Harness scripts | `scripts/check.sh`, `scripts/smoke.py`, `scripts/dev-reset.sh`, `scripts/deploy.sh` |
-| iOS views | `ios/CommunityApp/Features/<Tab>/` |
-| iOS state + actions used by every view | `ios/CommunityApp/Mock/Store.swift` |
-| iOS live mode: loading, mapping, polling | `ios/CommunityApp/Core/Backend.swift` |
-| iOS wire types (API JSON) | `ios/CommunityApp/Core/Models.swift` |
-| iOS UI domain types | `ios/CommunityApp/Domain/DomainModels.swift` |
-| iOS auth (Keychain token, Apple and dev login) | `ios/CommunityApp/Core/AuthStore.swift` |
+| iOS views | `ios/CommonGrounds/Features/<Tab>/` |
+| iOS state + actions used by every view | `ios/CommonGrounds/Mock/Store.swift` |
+| iOS live mode: loading, mapping, polling | `ios/CommonGrounds/Core/Backend.swift` |
+| iOS wire types (API JSON) | `ios/CommonGrounds/Core/Models.swift` |
+| iOS UI domain types | `ios/CommonGrounds/Domain/DomainModels.swift` |
+| iOS auth (Keychain token, Apple and dev login) | `ios/CommonGrounds/Core/AuthStore.swift` |
 | Backend URL for the app | `ios/Config/Base.xcconfig` (`Local.xcconfig` overrides, git-ignored) |
-| Mock data, hard-coded outlines, photos | `ios/CommunityApp/Mock/`, `Assets.xcassets` |
+| Mock data, hard-coded outlines, photos | `ios/CommonGrounds/Mock/`, `Assets.xcassets` |
 
 ## How the app maps to the backend
 The views were built against mock types; `Store` keeps those types and fills them from the API.

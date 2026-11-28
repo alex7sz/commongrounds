@@ -68,20 +68,24 @@ struct PhotoTileView: View {
     }
 }
 
+/// The one chip style of the app: white with a border, green and filled when selected.
 struct FilterChip: View {
     let title: String
     var symbol: String? = nil
     let selected: Bool
+    var fill = false          // stretch to the width of its grid cell
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 5) {
-                if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)) }
-                Text(title).font(.app(14, .semibold))
+            HStack(spacing: 6) {
+                if let symbol { Image(systemName: symbol).font(.system(size: 13, weight: .semibold)) }
+                Text(title).font(.app(14, .semibold)).lineLimit(1)
             }
-            .padding(.horizontal, 13).padding(.vertical, 8)
-            .foregroundStyle(selected ? Palette.cream : Palette.ink)
-            .background(selected ? Palette.ink : Palette.sand, in: Capsule())
+            .frame(maxWidth: fill ? .infinity : nil)
+            .padding(.horizontal, 13).padding(.vertical, 9)
+            .foregroundStyle(selected ? Palette.onPrimary : Palette.ink)
+            .background(selected ? Palette.primary : Palette.surface, in: Capsule())
+            .overlay(Capsule().stroke(selected ? Palette.primary : Palette.line, lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
@@ -119,30 +123,70 @@ struct PrimaryButton: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .foregroundStyle(filled ? fg : tint)
-            .background(filled ? tint : tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(filled ? tint : tint.opacity(0.12), in: RoundedRectangle(cornerRadius: Radius.compact, style: .continuous))
         }
         .buttonStyle(.plain)
     }
 }
 
+/// The add button on every list screen: a round green "+" in the bottom right corner.
+/// It slides away while the list scrolls (so it never covers a card button) and comes back when the list stops.
 struct FAB: View {
-    let label: String
+    let label: String          // read by VoiceOver
     var symbol = "plus"
+    var hidden = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 15, weight: .bold))
-                Text(label).font(.app(15, .bold))
-            }
-            .foregroundStyle(Palette.onPrimary)
-            .padding(.horizontal, 18).padding(.vertical, 14)
-            .background(Palette.primary, in: Capsule())
-            .overlay(Capsule().stroke(Palette.cream, lineWidth: 3))
-            .shadow(color: .black.opacity(0.25), radius: 10, y: 5)
+            Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(Palette.onPrimary)
+                .frame(width: 58, height: 58).background(Palette.primary, in: Circle())
+                .shadow(color: Palette.primary.opacity(0.35), radius: 10, y: 5)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).accessibilityLabel(label)
         .padding(.trailing, 18).padding(.bottom, 14)
+        .scaleEffect(hidden ? 0.4 : 1).opacity(hidden ? 0 : 1)
+        .allowsHitTesting(!hidden)
+        .animation(.snappy(duration: 0.22), value: hidden)
+    }
+}
+
+// MARK: Scroll activity (hides the add button while a list moves)
+
+private struct ScrollOffsetKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+private struct ScrollActivity: ViewModifier {
+    @Binding var isScrolling: Bool
+    @State private var last: CGFloat?
+    @State private var settle: Task<Void, Never>?
+    func body(content: Content) -> some View {
+        content
+            .coordinateSpace(name: "scrollActivity")
+            .onPreferenceChange(ScrollOffsetKey.self) { y in
+                defer { last = y }
+                guard let last, abs(y - last) > 0.5 else { return }
+                isScrolling = true
+                settle?.cancel()
+                settle = Task {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    if !Task.isCancelled { isScrolling = false }
+                }
+            }
+    }
+}
+
+extension View {
+    /// Put on the scrolled content: reports its position.
+    func trackScrollOffset() -> some View {
+        background(GeometryReader { g in
+            Color.clear.preference(key: ScrollOffsetKey.self, value: g.frame(in: .named("scrollActivity")).minY)
+        })
+    }
+    /// Put on a container of the scroll view: sets `isScrolling` while the content moves.
+    func onScrollActivity(_ isScrolling: Binding<Bool>) -> some View {
+        modifier(ScrollActivity(isScrolling: isScrolling))
     }
 }
 
@@ -152,7 +196,7 @@ struct SectionTitle: View {
     var action: (() -> Void)? = nil
     var body: some View {
         HStack {
-            Text(title).font(.app(20, .bold)).foregroundStyle(Palette.ink).lineLimit(2)
+            Text(title).font(.sectionTitle).foregroundStyle(Palette.ink).lineLimit(2)
             Spacer(minLength: 0)
             if let trailing, let action {
                 Button(trailing, action: action)
@@ -170,7 +214,7 @@ struct EmptyState: View {
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: symbol).font(.system(size: 40)).foregroundStyle(Palette.moss)
-            Text(title).font(.app(18, .bold)).foregroundStyle(Palette.ink)
+            Text(title).font(.sectionTitle).foregroundStyle(Palette.ink)
             Text(message).font(.app(14)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
         }
         .padding(40).frame(maxWidth: .infinity)
@@ -179,7 +223,7 @@ struct EmptyState: View {
 
 extension View {
     /// Default radius 24 matches the big cards (events, offers). Small cards use 16, like buttons.
-    func card(padding: CGFloat = 0, radius: CGFloat = 24) -> some View {
+    func card(padding: CGFloat = 0, radius: CGFloat = Radius.card) -> some View {
         self.padding(padding)
             .background(Palette.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
@@ -188,8 +232,8 @@ extension View {
     }
     func fieldStyle() -> some View {
         self.padding(14)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.line))
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.field, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radius.field, style: .continuous).stroke(Palette.line))
     }
 }
 
@@ -254,7 +298,7 @@ struct SearchBar: View {
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 11)
-        .background(Palette.sand, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Palette.sand, in: RoundedRectangle(cornerRadius: Radius.field, style: .continuous))
     }
 }
 
@@ -265,7 +309,7 @@ struct FilterIcon: View {
         Image(systemName: "slider.horizontal.3").font(.system(size: 18, weight: .semibold))
             .foregroundStyle(active ? Palette.onPrimary : Palette.ink)
             .frame(width: 46, height: 44)
-            .background(active ? Palette.primary : Palette.sand, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(active ? Palette.primary : Palette.sand, in: RoundedRectangle(cornerRadius: Radius.field, style: .continuous))
     }
 }
 
@@ -306,20 +350,26 @@ protocol FilterCategory: CaseIterable, Identifiable, Hashable {
     var symbol: String { get }
     var tint: Color { get }
 }
-extension SkillCategory: FilterCategory { var title: String { rawValue } }
-extension ResourceCategory: FilterCategory { var title: String { rawValue }; var tint: Color { gradient.0 } }
+extension WantedCategory: FilterCategory { var title: String { rawValue } }
+extension OfferCategory: FilterCategory { var title: String { rawValue }; var tint: Color { gradient.0 } }
 
 /// Small floating filter card that opens anchored to the filter button. Changes apply live; tap outside to close.
 struct FilterPopover<C: FilterCategory>: View where C.AllCases: RandomAccessCollection {
     var modeTitles: (all: String, mine: String)? = nil
     @Binding var mineOnly: Bool
     @Binding var categories: Set<C>
+    /// Extra controls above the categories (events: sort and time), with their own "active" flag and reset.
+    var extra: AnyView? = nil
+    var extraActive = false
+    var onClearExtra: (() -> Void)? = nil
+    var categoryTitle = "Category"
 
-    private var hasFilters: Bool { mineOnly || !categories.isEmpty }
+    private var hasFilters: Bool { mineOnly || !categories.isEmpty || extraActive }
     private let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            if let extra { extra }
             if let modeTitles {
                 HStack(spacing: 8) {
                     option(modeTitles.all, symbol: nil, tint: Palette.primary, on: !mineOnly) { mineOnly = false }
@@ -327,9 +377,9 @@ struct FilterPopover<C: FilterCategory>: View where C.AllCases: RandomAccessColl
                 }
             }
             HStack {
-                Text("Category").font(.app(13, .bold)).foregroundStyle(Palette.muted)
+                Text(categoryTitle).font(.fieldLabel).foregroundStyle(Palette.muted)
                 Spacer()
-                Button("Clear") { withAnimation(.snappy) { mineOnly = false; categories = [] } }
+                Button("Clear") { withAnimation(.snappy) { mineOnly = false; categories = []; onClearExtra?() } }
                     .font(.app(13, .semibold)).foregroundStyle(hasFilters ? Palette.primary : Palette.muted.opacity(0.4))
                     .disabled(!hasFilters)
             }
@@ -354,37 +404,26 @@ struct FilterPopover<C: FilterCategory>: View where C.AllCases: RandomAccessColl
             }
             .foregroundStyle(on ? tint : Palette.ink)
             .frame(maxWidth: .infinity).padding(.vertical, 10)
-            .background(on ? tint.opacity(0.14) : Palette.sand, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(on ? tint : .clear, lineWidth: 1.5))
+            .background(on ? tint.opacity(0.14) : Palette.sand, in: RoundedRectangle(cornerRadius: Radius.field, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radius.field, style: .continuous).stroke(on ? tint : .clear, lineWidth: 1.5))
         }
         .buttonStyle(.plain)
     }
 }
 
+/// Kept for the call sites that pass a category tint. It is the same chip as everywhere else (the tint is ignored).
 struct CategoryChip: View {
     let title: String
     let symbol: String
-    let tint: Color
+    var tint: Color = Palette.primary
     let selected: Bool
     var fill = false
     let action: () -> Void
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
-                Text(title).font(.app(14, .semibold)).lineLimit(1)
-            }
-            .frame(maxWidth: fill ? .infinity : nil)
-            .padding(.horizontal, 12).padding(.vertical, 11)
-            .foregroundStyle(selected ? Palette.onPrimary : Palette.ink)
-            .background(selected ? tint : Palette.surface, in: Capsule())
-            .overlay(Capsule().stroke(selected ? tint : Palette.line, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
+        FilterChip(title: title, symbol: symbol, selected: selected, fill: fill, action: action)
     }
 }
 
-/// Underlined text tabs for switching between scopes of a list (e.g. All / I'm helping / My requests).
 struct ScopeTabs: View {
     let titles: [String]
     @Binding var selection: Int
@@ -409,5 +448,219 @@ struct ScopeTabs: View {
         }
         .background(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
         .padding(.horizontal, 16)
+    }
+}
+
+// MARK: - Shared building blocks for "create" screens (event, offer, request)
+
+/// Coloured banner at the top of a create screen. It follows the chosen type or category, like the detail pages.
+struct CreateHero: View {
+    let symbol: String
+    let colors: (Color, Color)
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [colors.0, colors.1], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Image(systemName: symbol).font(.system(size: 64, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
+                .id(symbol).transition(.scale(scale: 0.8).combined(with: .opacity))
+        }
+        .frame(height: 140)
+        .animation(.snappy(duration: 0.25), value: symbol)
+    }
+}
+
+/// One line of a create screen: green icon on the left, the field on the right, a thin divider below.
+struct CreateRow<C: View>: View {
+    let symbol: String
+    @ViewBuilder var content: C
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(Palette.primary).frame(width: 26)
+            content.font(.app(15))
+        }
+        .padding(.vertical, 10)
+        .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
+    }
+}
+
+/// Caption above a block of a create screen ("Post in", "Progress emojis" ...).
+struct FieldLabel<C: View>: View {
+    let title: String
+    @ViewBuilder var content: C
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.fieldLabel).foregroundStyle(Palette.muted)
+            content
+        }
+    }
+}
+
+/// Horizontal community picker used by every create screen.
+struct CommunityPicker: View {
+    @Environment(Store.self) private var store
+    @Binding var selection: String
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(store.joinedCommunities) { c in
+                    FilterChip(title: c.name, symbol: c.symbol, selected: selection == c.id) { selection = c.id }
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        .padding(.horizontal, -16)
+        .onAppear { if selection.isEmpty { selection = store.active.first ?? store.joined.first ?? "" } }
+    }
+}
+
+/// Free-text box for the long description on a create screen.
+struct DescriptionBox: View {
+    let placeholder: String
+    @Binding var text: String
+    var body: some View {
+        TextField(placeholder, text: $text, axis: .vertical)
+            .font(.app(16)).lineLimit(4...10)
+            .padding(14).background(Palette.sand, in: RoundedRectangle(cornerRadius: Radius.field, style: .continuous))
+    }
+}
+
+extension View {
+    /// The pinned green action button at the bottom of a create screen.
+    func createBottomBar(_ title: String, symbol: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            PrimaryButton(title: title, symbol: symbol, tint: enabled ? Palette.primary : Palette.muted.opacity(0.5), action: action)
+                .disabled(!enabled)
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(Palette.cream)
+                .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
+        }
+    }
+}
+
+/// X button for the top left of every sheet (replaces the mix of "Cancel", "Done" and ad-hoc X buttons).
+struct CloseToolbarButton: ToolbarContent {
+    let action: () -> Void
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button(action: action) { Image(systemName: "xmark").fontWeight(.semibold) }.accessibilityLabel("Close")
+        }
+    }
+}
+
+// MARK: - Detail pages (event, offer, request share one skeleton)
+
+/// One line of facts on a detail page: green icon and text.
+struct InfoRow: View {
+    let symbol: String
+    let text: String
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(Palette.primary).frame(width: 26)
+            Text(text).font(.app(15)).foregroundStyle(Palette.ink)
+        }
+    }
+}
+
+/// Person line on a detail page: small avatar, "Organized by …" and an optional Message button.
+struct PersonRow: View {
+    let user: User
+    let label: String
+    var onMessage: (() -> Void)? = nil
+    var body: some View {
+        HStack(spacing: 10) {
+            AvatarView(user: user, size: 26)
+            Text("\(label) \(user.name)").font(.app(15)).foregroundStyle(Palette.ink)
+            if let onMessage {
+                Spacer()
+                Button(action: onMessage) {
+                    Label("Message", systemImage: "bubble.left.fill").font(.app(13, .semibold))
+                }
+                .buttonStyle(.bordered).tint(Palette.primary)
+            }
+        }
+    }
+}
+
+/// Banner of 220 pt on top, then the content with 16 pt side padding and 18 pt between blocks.
+/// Order of the content, everywhere: pills, title, facts, description, extra sections, actions.
+struct DetailScaffold<Hero: View, Content: View>: View {
+    @ViewBuilder var hero: Hero
+    @ViewBuilder var content: Content
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                hero.frame(height: 220).clipped()
+                VStack(alignment: .leading, spacing: 18) { content }.padding(.horizontal, 16)
+            }
+            .padding(.bottom, 30)
+        }
+        .background(Palette.cream)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Gradient banner with a big symbol, for things without a photo.
+struct SymbolBanner: View {
+    let symbol: String
+    let colors: (Color, Color)
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [colors.0, colors.1], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Image(systemName: symbol).font(.system(size: 84, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
+        }
+    }
+}
+
+/// Profile picture of a charity or organization. Uses the image "org-<name>" from the asset catalog when there is one
+/// (for example org-tafel-freimann), otherwise the initials on the app's green.
+struct OrgLogo: View {
+    let name: String
+    var size: CGFloat = 44
+    private var slug: String {
+        name.lowercased().replacingOccurrences(of: "ä", with: "ae").replacingOccurrences(of: "ö", with: "oe")
+            .replacingOccurrences(of: "ü", with: "ue").replacingOccurrences(of: "ß", with: "ss")
+            .folding(options: .diacriticInsensitive, locale: .current)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }.joined(separator: "-")
+    }
+    private var initials: String {
+        name.split(separator: " ").prefix(2).compactMap { $0.first }.map(String.init).joined().uppercased()
+    }
+    var body: some View {
+        Group {
+            if UIImage(named: "org-" + slug) != nil {
+                Color.clear.overlay(Image("org-" + slug).resizable().scaledToFill()).clipShape(Circle())
+            } else {
+                Text(initials).font(.app(size * 0.36, .heavy)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.primary.gradient, in: Circle())
+            }
+        }
+        .frame(width: size, height: size)
+        .overlay(Circle().stroke(Palette.line, lineWidth: 1))
+        .accessibilityLabel(name)
+    }
+}
+
+/// The bar on top of every list tab: the same tabs row, search field and filter button in the same place and
+/// with the same spacing. Only the titles, the placeholder and the filter content differ per tab.
+/// Search and filters belong to the first tab ("All"); the other tabs just show their own list.
+struct ScopeHeader<Filter: View, Pills: View>: View {
+    let titles: [String]
+    @Binding var selection: Int
+    let searchPlaceholder: String
+    @Binding var query: String
+    let filtersActive: Bool
+    let onClear: () -> Void
+    @ViewBuilder var filterButton: Filter
+    @ViewBuilder var pills: Pills
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ScopeTabs(titles: titles, selection: $selection)
+            if selection == 0 {
+                SearchFilterRow(placeholder: searchPlaceholder, query: $query) { filterButton }
+                ActiveFilters(active: filtersActive, onClear: onClear) { pills }
+            }
+        }
+        .padding(.top, 6).padding(.bottom, 12)
+        .animation(nil, value: selection)
     }
 }

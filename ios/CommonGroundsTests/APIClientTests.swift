@@ -1,5 +1,5 @@
 import XCTest
-@testable import CommunityApp
+@testable import CommonGrounds
 
 final class StubURLProtocol: URLProtocol {
     nonisolated(unsafe) static var lastRequest: URLRequest?

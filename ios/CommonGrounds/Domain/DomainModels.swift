@@ -123,9 +123,9 @@ struct Event: Identifiable, Hashable {
 }
 
 /// What a charity or neighbor is searching for (the "Wanted" tab).
-enum SkillCategory: String, CaseIterable, Identifiable {
+enum WantedCategory: String, CaseIterable, Identifiable {
     case food = "Food", clothing = "Clothing", household = "Household", hygiene = "Hygiene", toys = "Toys", school = "School"
-    // skills and time, not things
+    // wanted and time, not things
     case tutoring = "Tutoring", tech = "Tech help", repair = "Repair", care = "Company", other = "Other"
     var id: String { rawValue }
     var symbol: String {
@@ -160,7 +160,7 @@ enum SkillCategory: String, CaseIterable, Identifiable {
     }
 }
 
-extension SkillCategory {
+extension WantedCategory {
     /// Default for the helper checkpoints on a request.
     var emoji: String {
         switch self {
@@ -179,11 +179,11 @@ extension SkillCategory {
     }
 }
 
-struct SkillRequest: Identifiable, Hashable {
+struct WantedRequest: Identifiable, Hashable {
     let id: String
     var title: String
     var details: String
-    var category: SkillCategory
+    var category: WantedCategory
     var requesterID: String
     var communityID: String
     var when: String              // drop-off / needed-by, free text
@@ -198,11 +198,11 @@ struct SkillRequest: Identifiable, Hashable {
 }
 
 /// Same categories as the Wanted tab, so offers and requests can be matched one to one.
-enum ResourceCategory: String, CaseIterable, Identifiable {
+enum OfferCategory: String, CaseIterable, Identifiable {
     case food = "Food", clothing = "Clothing", household = "Household", hygiene = "Hygiene", toys = "Toys", school = "School"
     case tutoring = "Tutoring", tech = "Tech help", repair = "Repair", care = "Company", other = "Other"
     var id: String { rawValue }
-    private var wanted: SkillCategory { SkillCategory(rawValue: rawValue) ?? .food }
+    private var wanted: WantedCategory { WantedCategory(rawValue: rawValue) ?? .food }
     var symbol: String { wanted.symbol }
     var gradient: (Color, Color) {
         switch self {
@@ -221,7 +221,7 @@ enum ResourceCategory: String, CaseIterable, Identifiable {
     }
 }
 
-extension SkillRequest {
+extension WantedRequest {
     /// Enough confirmed helpers, or closed by the requester. Fulfilled requests leave the "All" list.
     var isFulfilled: Bool { closed || helperIDs.count >= needed }
     /// Always 4 emojis, one per checkpoint (25 / 50 / 75 / 100 %).
@@ -231,11 +231,11 @@ extension SkillRequest {
     }
 }
 
-struct ResourceItem: Identifiable, Hashable {
+struct OfferItem: Identifiable, Hashable {
     let id: String
     var title: String
     var details: String
-    var category: ResourceCategory
+    var category: OfferCategory
     var ownerID: String
     var communityID: String
     var place: String
@@ -245,7 +245,12 @@ struct ResourceItem: Identifiable, Hashable {
     var imageName: String? { UIImage(named: "res-" + id) != nil ? "res-" + id : nil }
 }
 
-enum ChatKind: String { case event = "Events", skill = "Wanted", resource = "Offered", community = "Community", direct = "Direct" }
+extension EventType: FilterCategory {
+    var title: String { rawValue }
+    var tint: Color { gradient.0 }
+}
+
+enum ChatKind: String { case event = "Events", wanted = "Wanted", offered = "Offered", community = "Community", direct = "Direct" }
 
 struct Message: Identifiable, Hashable {
     let id = UUID()
@@ -269,7 +274,7 @@ struct Chat: Identifiable, Hashable {
     var helperID: String? = nil   // the helper in that chat
 }
 
-enum AppTab: Hashable { case feed, events, skills, resources, messages }
+enum AppTab: Hashable { case feed, events, wanted, offers, messages }
 
 // MARK: - Helpers
 

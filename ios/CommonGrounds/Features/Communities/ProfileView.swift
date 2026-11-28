@@ -7,6 +7,7 @@ import PhotosUI
 struct ProfileView: View {
     @Environment(Store.self) private var store
     @Environment(AuthStore.self) private var auth
+    @Environment(NotificationSettings.self) private var notificationSettings
     @State private var showFinder = false
     @State private var managing: Community?
 
@@ -15,9 +16,9 @@ struct ProfileView: View {
     private var eventsJoined: Int { store.events.filter { $0.attendeeIDs.contains(store.meID) }.count }
     private var organized: Int { store.events.filter { $0.organizerID == store.meID }.count }
     private var posts: Int { store.events.filter { $0.organizerID == store.meID && $0.posted }.count }
-    private var helped: Int { store.skills.filter { $0.helperIDs.contains(store.meID) }.count }
-    private var requests: Int { store.skills.filter { $0.requesterID == store.meID }.count }
-    private var offered: Int { store.resources.filter { $0.ownerID == store.meID }.count }
+    private var helped: Int { store.wanted.filter { $0.helperIDs.contains(store.meID) }.count }
+    private var requests: Int { store.wanted.filter { $0.requesterID == store.meID }.count }
+    private var offered: Int { store.offers.filter { $0.ownerID == store.meID }.count }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -30,6 +31,7 @@ struct ProfileView: View {
                         if !store.bio.isEmpty { aboutSection }
                         communitiesSection
                         activitySection
+                        notificationsSection
                         signOut
                     }
                     .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 40)
@@ -81,7 +83,7 @@ struct ProfileView: View {
 
     private var identity: some View {
         VStack(spacing: 8) {
-            Text(store.me.name).font(.app(26, .heavy)).foregroundStyle(Palette.ink)
+            Text(store.me.name).font(.screenTitle).foregroundStyle(Palette.ink)
             infoRow("calendar", "Member since March")
         }
         .frame(maxWidth: .infinity)
@@ -193,11 +195,26 @@ struct ProfileView: View {
                 divider
                 linkRow("newspaper.fill", Palette.moss, "My posts", posts, tab: .feed)
                 divider
-                linkRow("magnifyingglass", Palette.plum, "My requests", requests, tab: .skills)
+                linkRow("magnifyingglass", Palette.plum, "My requests", requests, tab: .wanted)
                 divider
-                linkRow("gift.fill", Palette.terracotta, "My offers", offered, tab: .resources)
+                linkRow("gift.fill", Palette.terracotta, "My offers", offered, tab: .offers)
             }
             .card()
+        }
+    }
+
+    private var notificationsSection: some View {
+        section("Notifications") {
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle(isOn: Binding(get: { notificationSettings.chatNotificationsEnabled },
+                                     set: { notificationSettings.setChatNotificationsEnabled($0) })) {
+                    Label("New chat messages", systemImage: "bell.fill").font(.app(16, .semibold))
+                }
+                .tint(Palette.primary)
+                Text("Choose whether Common Ground can alert you about incoming chat messages.")
+                    .font(.app(12)).foregroundStyle(Palette.muted)
+            }
+            .padding(16).card(radius: 16)
         }
     }
 
@@ -218,7 +235,7 @@ struct ProfileView: View {
 
     private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.app(18, .bold)).foregroundStyle(Palette.ink)
+            Text(title).font(.sectionTitle).foregroundStyle(Palette.ink)
             content()
         }
     }
@@ -284,21 +301,10 @@ struct EditProfileView: View {
     private var shownImage: UIImage? { removeImage ? nil : (newImage ?? store.profileImage) }
     private var canSave: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
 
-    private func close() { withAnimation(.snappy(duration: 0.3)) { store.showEditProfile = false } }
+    private func close() { store.showEditProfile = false }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button("Cancel") { close() }.font(.app(16, .semibold)).foregroundStyle(Palette.ink)
-                Spacer()
-                Text("Edit profile").font(.app(17, .bold)).foregroundStyle(Palette.ink)
-                Spacer()
-                Button("Save") { save() }.font(.app(16, .bold))
-                    .foregroundStyle(canSave ? Palette.primary : Palette.muted.opacity(0.5)).disabled(!canSave)
-            }
-            .padding(.horizontal, 20).padding(.vertical, 14)
-            .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
-
+        NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     photoSection
@@ -334,8 +340,13 @@ struct EditProfileView: View {
                 .padding(20)
             }
             .scrollDismissesKeyboard(.interactively)
+            .background(Palette.cream)
+            .navigationTitle("Edit profile").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                CloseToolbarButton { close() }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.fontWeight(.semibold).disabled(!canSave) }
+            }
         }
-        .background(Palette.cream.ignoresSafeArea())
         .onAppear {
             name = store.me.name; bio = store.bio; interests = Set(store.interests)
         }
@@ -383,7 +394,7 @@ struct EditProfileView: View {
     private func field<C: View>(_ title: String, note: String? = nil, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(title).font(.app(13, .bold)).foregroundStyle(Palette.muted)
+                Text(title).font(.fieldLabel).foregroundStyle(Palette.muted)
                 Spacer()
                 if let note { Text(note).font(.app(12)).foregroundStyle(Palette.muted) }
             }

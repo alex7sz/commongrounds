@@ -78,15 +78,15 @@ cd ios && xcodegen generate
 ### Live data and mock data
 
 Signed in (Apple or dev login), every screen reads and writes the backend through `Store`
-(`ios/CommunityApp/Mock/Store.swift`, live mode in `Core/Backend.swift`). The "Continue with email"
-preview still runs on the mock data in `ios/CommunityApp/Mock/MockData.swift`.
+(`ios/CommonGrounds/Mock/Store.swift`, live mode in `Core/Backend.swift`). The "Continue with email"
+preview still runs on the mock data in `ios/CommonGrounds/Mock/MockData.swift`.
 
-- Design tokens (colors for light/dark, Geist font): `ios/CommunityApp/Design/Theme.swift`
-- Domain types the screens use: `ios/CommunityApp/Domain/DomainModels.swift`
+- Design tokens (colors for light/dark, Geist font): `ios/CommonGrounds/Design/Theme.swift`
+- Domain types the screens use: `ios/CommonGrounds/Domain/DomainModels.swift`
 - The email form on the login screen is UI only (marked `TODO(backend)`) and opens the app with mock data.
 - Placeholder photos and map data (OpenStreetMap, ODbL): see `docs/photo-credits.md`.
 
-Then open `ios/CommunityApp.xcodeproj` and:
+Then open `ios/CommonGrounds.xcodeproj` and:
 
 - Set your Apple developer team (`DEVELOPMENT_TEAM`) and your bundle ID
   (`PRODUCT_BUNDLE_IDENTIFIER`) in `ios/project.yml`, and regenerate. The bundle ID must equal

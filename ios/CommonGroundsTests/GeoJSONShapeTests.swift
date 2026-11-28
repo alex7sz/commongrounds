@@ -1,6 +1,6 @@
 import XCTest
 import CoreLocation
-@testable import CommunityApp
+@testable import CommonGrounds
 
 final class GeoJSONShapeTests: XCTestCase {
     private let decoder: JSONDecoder = { let d = JSONDecoder(); d.keyDecodingStrategy = .convertFromSnakeCase; return d }()

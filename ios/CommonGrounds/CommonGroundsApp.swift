@@ -1,9 +1,11 @@
 import SwiftUI
 
 @main
-struct CommunityAppApp: App {
+struct CommonGroundsApp: App {
+    @UIApplicationDelegateAdaptor(PushNotificationDelegate.self) private var pushDelegate
     @State private var auth = AuthStore()
     @State private var store = Store()
+    private let notificationSettings = NotificationSettings.shared
 
     init() { AppFonts.register() }
 
@@ -12,6 +14,7 @@ struct CommunityAppApp: App {
             RootView()
                 .environment(auth)
                 .environment(store)
+                .environment(notificationSettings)
         }
     }
 }
@@ -32,8 +35,8 @@ struct RootView: View {
                     TabView(selection: $store.tab) {
                         NewsfeedView().tag(AppTab.feed).toolbar(.hidden, for: .tabBar)
                         EventsView().tag(AppTab.events).toolbar(.hidden, for: .tabBar)
-                        SkillsView().tag(AppTab.skills).toolbar(.hidden, for: .tabBar)
-                        ResourcesView().tag(AppTab.resources).toolbar(.hidden, for: .tabBar)
+                        WantedView().tag(AppTab.wanted).toolbar(.hidden, for: .tabBar)
+                        OfferedView().tag(AppTab.offers).toolbar(.hidden, for: .tabBar)
                         ChatsView().tag(AppTab.messages).toolbar(.hidden, for: .tabBar)
                     }
                     AppTabBar()
@@ -42,9 +45,6 @@ struct RootView: View {
                 .overlay {
                     if store.showProfile {
                         ProfileView().transition(.move(edge: .trailing))
-                    }
-                    if store.showEditProfile {
-                        EditProfileView().transition(.move(edge: .bottom)).zIndex(3)
                     }
                 }
             } else {
@@ -60,19 +60,20 @@ struct RootView: View {
                 .allowsHitTesting(false)
             }
         }
-        .sheet(isPresented: Binding(get: { store.presentedChatID != nil }, set: { if !$0 { store.presentedChatID = nil; store.draftHelpSkillID = nil } })) {
+        .sheet(isPresented: Binding(get: { store.presentedChatID != nil }, set: { if !$0 { store.presentedChatID = nil; store.draftHelpRequestID = nil } })) {
             if let id = store.presentedChatID {
                 NavigationStack {
                     ChatView(chatID: id)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                Button { store.presentedChatID = nil; store.draftHelpSkillID = nil } label: { Image(systemName: "xmark").fontWeight(.semibold) }
+                                Button { store.presentedChatID = nil; store.draftHelpRequestID = nil } label: { Image(systemName: "xmark").fontWeight(.semibold) }
                             }
                         }
                 }
                 .presentationDragIndicator(.visible)
             }
         }
+        .sheet(isPresented: $store.showEditProfile) { EditProfileView() }
         .animation(.spring(duration: 0.35), value: store.toast)
         .animation(.easeInOut(duration: 0.3), value: isSignedIn)
         .animation(.easeInOut(duration: 0.3), value: store.onboardingPending)
@@ -84,6 +85,10 @@ struct RootView: View {
             // `-mockSession YES` signs into the mock data directly
             if UserDefaults.standard.bool(forKey: "mockSession") { store.emailPreviewSession = true }
             if UserDefaults.standard.bool(forKey: "openProfile") { store.showProfile = true }
+            // `-startTab events|wanted|offers|messages` opens that tab
+            if let t = UserDefaults.standard.string(forKey: "startTab") {
+                store.tab = ["events": .events, "wanted": .wanted, "offers": .offers, "messages": .messages][t] ?? .feed
+            }
             if UserDefaults.standard.bool(forKey: "openEditProfile") { store.showEditProfile = true }
             if UserDefaults.standard.bool(forKey: "forceOnboarding") {
                 store.beginOnboarding()
@@ -117,8 +122,8 @@ struct AppTabBar: View {
     private let items: [(AppTab, String, String)] = [
         (.feed, "Feed", "house.fill"),
         (.events, "Events", "calendar"),
-        (.skills, "Wanted", "magnifyingglass"),
-        (.resources, "Offered", "gift.fill"),
+        (.wanted, "Wanted", "magnifyingglass"),
+        (.offers, "Offered", "gift.fill"),
         (.messages, "Chats", "bubble.left.and.bubble.right.fill"),
     ]
 

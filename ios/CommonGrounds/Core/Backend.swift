@@ -16,12 +16,12 @@ extension EventType {
     init?(api: String?) { guard let v = Self.allCases.first(where: { $0.apiValue == api }) else { return nil }; self = v }
 }
 
-extension SkillCategory {
+extension WantedCategory {
     var apiValue: String { String(describing: self) }
     init?(api: String?) { guard let v = Self.allCases.first(where: { $0.apiValue == api }) else { return nil }; self = v }
 }
 
-extension ResourceCategory {
+extension OfferCategory {
     var apiValue: String { String(describing: self) }
     init?(api: String?) { guard let v = Self.allCases.first(where: { $0.apiValue == api }) else { return nil }; self = v }
 }
@@ -53,9 +53,10 @@ extension Store {
         disconnect()
         self.api = api
         self.onUnauthorized = onUnauthorized
+        NotificationSettings.shared.start(api: api)
         meID = ""
         users = []; communities = []; joined = []; selected = []
-        events = []; skills = []; resources = []; chats = []
+        events = []; wanted = []; offers = []; chats = []
         chatPath = []; tab = .feed
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -69,6 +70,7 @@ extension Store {
     func disconnect() {
         refreshTask?.cancel(); refreshTask = nil
         pollTask?.cancel(); pollTask = nil
+        liveChatSocket?.stop(); liveChatSocket = nil
         guard api != nil else { return }
         api = nil
         onUnauthorized = nil
@@ -76,7 +78,7 @@ extension Store {
         loadedChats = []; seenMessageIDs = []; lastMessageAt = [:]
         meID = "me"
         users = MockData.users; communities = MockData.communities; joined = ["munich", "freimann", "running"]
-        selected = []; events = MockData.events; skills = MockData.skills; resources = MockData.resources
+        selected = []; events = MockData.events; wanted = MockData.wanted; offers = MockData.offers
         chats = MockData.chats; impactTags = ImpactMetric.defaults
         chatPath = []; tab = .feed
     }
@@ -166,19 +168,19 @@ extension Store {
         selected = selected.intersection(Set(joined))
         impactTags = tags.map { ImpactMetric(slug: $0.slug, name: $0.name, unit: $0.unit) }
 
-        var newEvents: [Event] = [], newSkills: [SkillRequest] = [], newResources: [ResourceItem] = []
+        var newEvents: [Event] = [], newWanted: [WantedRequest] = [], newOffers: [OfferItem] = []
         for p in posts {
             p.participants.forEach { remember($0.id, $0.name) }
             guard let communityID = localCommunityID[p.communityId] else { continue }
             switch p.kind {
-            case "need": if p.status == "open" { newSkills.append(skill(from: p, communityID: communityID)) }
-            case "offer": if p.status == "open" { newResources.append(resource(from: p, communityID: communityID)) }
+            case "need": if p.status == "open" { newWanted.append(wanted(from: p, communityID: communityID)) }
+            case "offer": if p.status == "open" { newOffers.append(offer(from: p, communityID: communityID)) }
             default: newEvents.append(event(from: p, communityID: communityID))
             }
         }
         events = newEvents
-        skills = newSkills.sorted { $0.id > $1.id }
-        resources = newResources
+        wanted = newWanted.sorted { $0.id > $1.id }
+        offers = newOffers
 
         for c in chatList {
             c.members.forEach { remember($0.id, $0.name) }
@@ -231,18 +233,18 @@ extension Store {
         p.participants.filter { $0.role == "participant" && $0.status == "accepted" }.map(\.id)
     }
 
-    private func skill(from p: APIPost, communityID: String) -> SkillRequest {
+    private func wanted(from p: APIPost, communityID: String) -> WantedRequest {
         let helpers = helpers(p)
-        return SkillRequest(id: p.id, title: p.name, details: p.description ?? "",
-                            category: SkillCategory(api: p.type) ?? .care, requesterID: p.organizerId ?? "",
+        return WantedRequest(id: p.id, title: p.name, details: p.description ?? "",
+                            category: WantedCategory(api: p.type) ?? .care, requesterID: p.organizerId ?? "",
                             communityID: communityID,
                             when: p.startsAt.map { "\($0.dayLabel) · \($0.timeLabel)" } ?? "Flexible",
                             helperIDs: helpers, needed: p.capacity ?? max(1, helpers.count), chatID: p.chatId ?? "")
     }
 
-    private func resource(from p: APIPost, communityID: String) -> ResourceItem {
-        ResourceItem(id: p.id, title: p.name, details: p.description ?? "",
-                     category: ResourceCategory(api: p.type) ?? .other, ownerID: p.organizerId ?? "",
+    private func offer(from p: APIPost, communityID: String) -> OfferItem {
+        OfferItem(id: p.id, title: p.name, details: p.description ?? "",
+                     category: OfferCategory(api: p.type) ?? .other, ownerID: p.organizerId ?? "",
                      communityID: communityID, place: p.place ?? community(communityID)?.name ?? "",
                      distance: p.distanceKm.map { String(format: "%.1f km", $0) } ?? "nearby",
                      reservedByID: helpers(p).first, postedAgo: p.createdAt.ago)
@@ -261,10 +263,10 @@ extension Store {
             kind = .community; subtitle = "Community chat"
             symbol = comm?.symbol ?? "person.3.fill"; tint = comm?.tint ?? Palette.primary
         case (_, "need"):
-            kind = .skill; subtitle = "Wanted"; symbol = "magnifyingglass"; tint = Palette.plum
+            kind = .wanted; subtitle = "Wanted"; symbol = "magnifyingglass"; tint = Palette.plum
         case (_, "offer"):
-            let category = ResourceCategory(api: c.eventType) ?? .other
-            kind = .resource; subtitle = "Offered"; symbol = category.symbol; tint = category.gradient.0
+            let category = OfferCategory(api: c.eventType) ?? .other
+            kind = .offered; subtitle = "Offered"; symbol = category.symbol; tint = category.gradient.0
         default:
             let type = EventType(api: c.eventType) ?? .social
             kind = .event; subtitle = "Event chat"; symbol = type.symbol; tint = type.gradient.0
@@ -321,16 +323,35 @@ extension Store {
         }
     }
 
-    /// Polls the open chat every 3 seconds while it is on screen.
+    /// Opens the live stream for the chat. HTTP remains the durable fallback and is used for history.
     func startPolling(_ chatID: String) {
         pollTask?.cancel()
-        pollTask = Task { [weak self] in
-            while !Task.isCancelled {
-                guard let self, self.tab == .messages, self.chatPath.last == chatID else { return }
-                await self.loadMessages(chatID)
-                try? await Task.sleep(for: .seconds(3))
-            }
+        liveChatSocket?.stop()
+        guard let api, let url = api.websocketURL("/chats/\(chatID)/socket") else { return }
+        let socket = LiveChatSocket(url: url)
+        socket.onMessage = { [weak self] message in self?.receiveLiveMessage(message, in: chatID) }
+        socket.onTyping = { [weak self] userID, isTyping in
+            guard let self, userID != self.meID else { return }
+            if isTyping { self.typingUserIDs.insert(userID) } else { self.typingUserIDs.remove(userID) }
         }
+        liveChatSocket = socket
+        socket.start()
+        Task { await loadMessages(chatID) }
+    }
+
+    func setTyping(_ isTyping: Bool, in chatID: String) {
+        guard liveChatSocket != nil, chatPath.last == chatID else { return }
+        liveChatSocket?.sendTyping(isTyping)
+    }
+
+    private func receiveLiveMessage(_ m: APIMessage, in chatID: String) {
+        guard let i = chats.firstIndex(where: { $0.id == chatID }), seenMessageIDs.insert(m.id).inserted else { return }
+        if let id = m.userId, users.first(where: { $0.id == id }) == nil {
+            users.append(User(id: id, name: m.userName ?? "Neighbor", tintIndex: Store.tintIndex(id)))
+        }
+        chats[i].messages.append(message(from: m))
+        lastMessageAt[chatID] = max(lastMessageAt[chatID] ?? .distantPast, m.createdAt)
+        if chatPath.last == chatID { chats[i].unread = 0 }
     }
 
     func sendLive(_ text: String, in chatID: String) {
