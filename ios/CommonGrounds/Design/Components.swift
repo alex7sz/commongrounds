@@ -768,3 +768,22 @@ struct ErrorBanner: View {
         .background(Palette.terracotta.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
     }
 }
+
+/// The category label of a request or an offer: the same pill and colour on both kinds of cards.
+struct CategoryPill: View {
+    let name: String
+    let symbol: String
+    let tint: Color
+    var body: some View { Pill(text: name, symbol: symbol, tint: tint) }
+}
+
+extension WantedCategory {
+    var pill: CategoryPill { CategoryPill(name: rawValue, symbol: symbol, tint: tint) }
+}
+
+extension OfferCategory {
+    /// Same colour as the matching request category, so a "Food" request and a "Food" offer look alike.
+    var pill: CategoryPill {
+        CategoryPill(name: rawValue, symbol: symbol, tint: WantedCategory(rawValue: rawValue)?.tint ?? gradient.0)
+    }
+}

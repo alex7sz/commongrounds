@@ -12,16 +12,16 @@ struct OfferTile: View {
             // The top opens the detail page; the bottom row (with the button) is NOT inside the link.
             NavigationLink(value: OfferRef(id: item.id)) {
                 VStack(alignment: .leading, spacing: 0) {
-                    ZStack(alignment: .topLeading) {
+                    ZStack(alignment: .topTrailing) {
                         OfferPicture(item: item, symbolSize: 60)
-                        if item.isGiven {
-                            Color.black.opacity(0.35)
-                            badge("Given away", symbol: "checkmark.seal.fill")
-                        } else if item.reservedByID != nil {
-                            badge("Reserved", symbol: "lock.fill")
-                        } else {
-                            badge("Offering", symbol: "gift.fill")
+                        if item.isGiven { Color.black.opacity(0.35) }
+                        // status and category, always at the top right
+                        HStack(spacing: 6) {
+                            if item.isGiven { statusPill("Given away", symbol: "checkmark.seal.fill", tint: Palette.primary) }
+                            else if item.reservedByID != nil { statusPill("Reserved", symbol: "lock.fill", tint: Palette.muted) }
+                            item.category.pill.background(Palette.surface, in: Capsule())
                         }
+                        .padding(10)
                     }
                     .frame(height: 180).clipped()
                     VStack(alignment: .leading, spacing: 8) {
@@ -29,7 +29,7 @@ struct OfferTile: View {
                             .lineLimit(2).multilineTextAlignment(.leading)
                         HStack(spacing: 4) {
                             Image(systemName: "mappin.and.ellipse")
-                            Text("\(item.place) · \(item.distance)").lineLimit(1)
+                            Text(mine ? item.place : "\(item.place) · \(item.distance)").lineLimit(1)
                         }
                         .font(.app(13)).foregroundStyle(Palette.muted)
                     }
@@ -68,6 +68,10 @@ struct OfferTile: View {
             .padding(.horizontal, 14).padding(.bottom, 14)
         }
         .card()
+    }
+
+    private func statusPill(_ text: String, symbol: String, tint: Color) -> some View {
+        Pill(text: text, symbol: symbol, tint: tint).background(Palette.surface, in: Capsule())
     }
 
     private func badge(_ text: String, symbol: String) -> some View {
@@ -147,7 +151,7 @@ struct OfferDetailView: View {
                 Text(r.title).font(.screenTitle).foregroundStyle(Palette.ink)
 
                 VStack(alignment: .leading, spacing: 10) {
-                    InfoRow(symbol: "mappin.and.ellipse", text: "\(r.place) · \(r.distance) away")
+                    InfoRow(symbol: "mappin.and.ellipse", text: mine ? r.place : "\(r.place) · \(r.distance) away")
                     if !r.pickup.isEmpty { InfoRow(symbol: "clock", text: r.pickup) }
                     InfoRow(symbol: store.community(r.communityID)?.symbol ?? "leaf.fill", text: store.community(r.communityID)?.name ?? "")
                     PersonRow(user: store.user(r.ownerID), label: "Offered by")
