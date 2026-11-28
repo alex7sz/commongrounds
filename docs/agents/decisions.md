@@ -3,6 +3,13 @@
 Newest first. Each entry: what was decided, by whom (team = product owner's call, agent = agent's call
 that the team can override), and why. When a decision is reversed, edit or delete its entry.
 
+## 2026-11-28: deploy from GitHub Actions
+Team: every push to `main` deploys (tests + smoke test first), so teammates don't need GCP access and `main`
+is always what runs. Agent: GitHub logs in through Workload Identity Federation (no key file) as
+`github-deploy`, which can only push images and deploy Cloud Run (`artifactregistry.writer`, `run.developer`,
+`serviceAccountUser` on the runtime account): no secrets, IAM, billing or direct DB access. The provider only
+accepts tokens for this repo's `main`; renaming or moving the repo means updating its attribute condition.
+
 ## 2026-11-28: photo uploads
 Team: photos are served from a **public-read Cloud Storage bucket with random keys** (option A): stable URLs
 the app can cache, no URL signing. Anyone with a photo's link can see it; links only reach members through the
