@@ -25,7 +25,9 @@ struct RootView: View {
     var body: some View {
         @Bindable var store = store
         ZStack {
-            if isSignedIn {
+            if isSignedIn && store.onboardingPending {
+                OnboardingView().transition(.opacity)
+            } else if isSignedIn {
                 VStack(spacing: 0) {
                     TabView(selection: $store.tab) {
                         NewsfeedView().tag(AppTab.feed).toolbar(.hidden, for: .tabBar)
@@ -65,6 +67,20 @@ struct RootView: View {
         }
         .animation(.spring(duration: 0.35), value: store.toast)
         .animation(.easeInOut(duration: 0.3), value: isSignedIn)
+        .animation(.easeInOut(duration: 0.3), value: store.onboardingPending)
+        .onChange(of: store.meID) { store.checkOnboardingNeeded() }
+        .onChange(of: store.joined) { store.checkOnboardingNeeded() }
+        #if DEBUG
+        .task {
+            // `-forceOnboarding YES` opens the first-run flow right away (simulator / demos).
+            // `-mockSession YES` signs into the mock data directly
+            if UserDefaults.standard.bool(forKey: "mockSession") { store.emailPreviewSession = true }
+            if UserDefaults.standard.bool(forKey: "forceOnboarding") {
+                store.beginOnboarding()
+                store.emailPreviewSession = true
+            }
+        }
+        #endif
         #if DEBUG
         // `-devLogin <name>` launch argument: sign in through POST /auth/dev (simulator, agents).
         .task {

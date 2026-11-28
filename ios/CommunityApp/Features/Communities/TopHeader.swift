@@ -32,7 +32,10 @@ struct TopHeader: View {
                 .ignoresSafeArea(edges: .top)
         }
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
-        .sheet(isPresented: $showProfile) { ProfileView() }
+        #if DEBUG
+        .task { if UserDefaults.standard.bool(forKey: "openProfile") { showProfile = true } }
+        #endif
+        .navigationDestination(isPresented: $showProfile) { ProfileView() }
         .sheet(isPresented: $showFinder) { CommunityFinderView() }
     }
 

@@ -111,7 +111,7 @@ extension Store {
 
     func refresh() async {
         guard let api else { return }
-        let origin = AppConfig.defaultLocation
+        let origin = self.origin
         do {
             async let meCall: APIUser = api.request("/me")
             async let mineCall: [APICommunity] = api.request("/me/communities")

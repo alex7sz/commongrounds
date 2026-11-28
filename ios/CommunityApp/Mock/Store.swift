@@ -6,6 +6,10 @@ import Observation
 final class Store {
     /// TODO(backend): temporary. The email form only pretends to sign in until the backend supports it.
     var emailPreviewSession = false
+    /// First-run flow after sign-up (interests, location, communities). While true the app shows `OnboardingView`.
+    var onboardingPending = false
+    /// Search origin for nearby communities and events. Set during onboarding, defaults to central Munich.
+    var origin = AppConfig.defaultLocation
     var tab: AppTab = .feed
     var toast: String?
     var chatPath: [String] = []
@@ -424,5 +428,37 @@ final class Store {
             try? await Task.sleep(for: .seconds(1.4))
             updateChat(chatID) { $0.messages.append(Message(senderID: replier, text: replies.randomElement()!, date: Date())) }
         }
+    }
+}
+
+// MARK: - Onboarding
+extension Store {
+    private var onboardedKey: String { "onboarded.\(meID)" }
+
+    /// Starts the first-run flow. In mock mode the demo user starts with no communities, so the flow fills the app.
+    func beginOnboarding() {
+        if !isLive { joined = []; selected = [] }
+        onboardingPending = true
+    }
+
+    /// Live mode: asks for the flow when a freshly registered user has no communities yet.
+    /// Users who already belong to communities are marked as done, so they never see it later.
+    func checkOnboardingNeeded() {
+        guard isLive, !meID.isEmpty, !onboardingPending else { return }
+        let done = UserDefaults.standard.bool(forKey: onboardedKey)
+        if joined.isEmpty, !done { onboardingPending = true }
+        else if !joined.isEmpty, !done { UserDefaults.standard.set(true, forKey: onboardedKey) }
+    }
+
+    func finishOnboarding(joining ids: [String], origin newOrigin: (lat: Double, lon: Double)) {
+        origin = newOrigin
+        for id in ids where !isJoined(id) {
+            if isLive { perform { try await $0.send("/communities/\(self.serverID(community: id))/join") } }
+            else { joined.append(id) }
+        }
+        if isLive { UserDefaults.standard.set(true, forKey: onboardedKey) }
+        tab = .feed
+        onboardingPending = false
+        show("Welcome to Common Ground!")
     }
 }
