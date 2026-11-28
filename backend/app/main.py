@@ -1,6 +1,20 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from app.core.auth import AuthError
+from app.modules.users.router import router as users_router
 
 app = FastAPI(title="Community API")
+app.include_router(users_router)
+
+
+@app.exception_handler(AuthError)
+def auth_error_handler(request: Request, exc: AuthError) -> JSONResponse:
+    return JSONResponse(
+        status_code=401,
+        content={"detail": "Not authenticated"},
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
 
 @app.get("/health")
