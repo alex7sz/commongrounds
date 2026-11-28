@@ -189,7 +189,7 @@ extension Store {
             remember(c.lastMessage?.userId, c.lastMessage?.userName)
         }
         users = Array(people.values)
-        chats = chatList.map(chat(from:))
+        chats = chatList.map(chat(from:)).filter { !hiddenChatIDs.contains($0.id) }
     }
 
     private func community(from c: APICommunity) -> Community {
@@ -286,8 +286,10 @@ extension Store {
         } else {
             messages = c.lastMessage.map { [message(from: $0)] } ?? []
         }
+        let originID = kind == .community ? communityID : c.eventId
         return Chat(id: c.id, title: c.title ?? "Chat", subtitle: subtitle, kind: kind, communityID: communityID,
-                    memberIDs: c.members.map(\.id), messages: messages, unread: c.unread, symbol: symbol, tint: tint)
+                    memberIDs: c.members.map(\.id), messages: messages, unread: c.unread, symbol: symbol, tint: tint,
+                    originID: originID)
     }
 
     private func message(from m: APIMessage) -> Message {
@@ -376,6 +378,8 @@ extension Store {
         perform(refreshAfter: false) { [weak self] api in
             let c: APIChat = try await api.request("/chats/direct", method: "POST", body: DirectChatBody(userId: userID))
             guard let self else { return }
+            self.hiddenChatIDs.remove(c.id)
+            UserDefaults.standard.set(Array(self.hiddenChatIDs), forKey: "hidden.chat.ids")
             await self.refresh()
             self.tab = .messages
             self.chatPath = [c.id]

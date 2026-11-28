@@ -291,6 +291,8 @@ struct Chat: Identifiable, Hashable {
     var unread: Int = 0
     var symbol: String
     var tint: Color
+    /// The post or community this conversation came from. Direct chats have no origin.
+    var originID: String? = nil
     var helpID: String? = nil     // wanted request this private chat belongs to
     var helperID: String? = nil   // the helper in that chat
     var offerID: String? = nil    // offer this private chat is about

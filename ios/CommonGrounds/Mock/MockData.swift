@@ -319,11 +319,12 @@ enum MockData {
     static var chats: [Chat] {
         func eventChat(_ id: String, _ title: String, _ comm: String, _ type: EventType, _ members: [String], _ msgs: [Message], unread: Int = 0) -> Chat {
             Chat(id: id, title: title, subtitle: "Event chat", kind: .event, communityID: comm, memberIDs: members,
-                 messages: msgs, unread: unread, symbol: type.symbol, tint: type.gradient.0)
+                 messages: msgs, unread: unread, symbol: type.symbol, tint: type.gradient.0,
+                 originID: String(id.dropFirst("chat-".count)))
         }
         func helpChat(_ skill: String, helper: String, _ title: String, _ comm: String, _ cat: WantedCategory, _ msgs: [Message], unread: Int = 0) -> Chat {
             Chat(id: "chat-\(skill)-\(helper)", title: title, subtitle: "with \(helper.capitalized)", kind: .wanted, communityID: comm, memberIDs: ["me", helper],
-                 messages: msgs, unread: unread, symbol: cat.symbol, tint: cat.tint, helpID: skill, helperID: helper)
+                 messages: msgs, unread: unread, symbol: cat.symbol, tint: cat.tint, originID: skill, helpID: skill, helperID: helper)
         }
         return [
             eventChat("chat-e1", "Clean-up at Fröttmaninger Heide", "freimann", .cleanup, ["anna", "tobi", "lena"], [
@@ -361,7 +362,7 @@ enum MockData {
             ], unread: 3),
             Chat(id: "chat-r7-lena", title: "Tomatoes & fresh herbs", subtitle: "with Lena", kind: .offered, communityID: "freimann", memberIDs: ["me", "lena"],
                  messages: [msg("lena", "Hi! Are the tomatoes still available? I could come by around 6.", 35)], unread: 1,
-                 symbol: "carrot.fill", tint: OfferCategory.food.gradient.0, offerID: "r7", askerID: "lena"),
+                 symbol: "carrot.fill", tint: OfferCategory.food.gradient.0, originID: "r7", offerID: "r7", askerID: "lena"),
             helpChat("s5", helper: "sofia", "Warm blankets and sleeping bags", "freimann", .household, [
                 msg("sofia", "I have three wool blankets. Where do I drop them?", 2000),
                 msg("me", "Mitterfeldstr. 3, ring the bell 🧣", 1900),
