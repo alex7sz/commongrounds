@@ -142,8 +142,11 @@ final class Store {
         guard let e = event(id) else { return }
         if isLive {
             let going = e.attendeeIDs.contains(meID)
-            perform(going ? "You left the event" : "You're in! See you there") {
-                try await $0.send("/events/\(id)/\(going ? "leave" : "join")")
+            // Optimistic: flip the button right away instead of waiting for the server and a full refresh.
+            updateEvent(id) { going ? $0.attendeeIDs.removeAll { $0 == meID } : $0.attendeeIDs.append(meID) }
+            perform(going ? "You left the event" : "You're in! See you there") { [weak self] api in
+                do { try await api.send("/events/\(id)/\(going ? "leave" : "join")") }
+                catch { await self?.refresh(); throw error }   // roll back the optimistic change
             }
             return
         }
