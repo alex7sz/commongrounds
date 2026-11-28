@@ -19,7 +19,8 @@ struct EventFilter: Equatable {
     var when: EventWhen = .any
     var goingOnly = false
     var organizingOnly = false
-    var count: Int { (types.isEmpty ? 0 : 1) + (when == .any ? 0 : 1) + (goingOnly ? 1 : 0) + (organizingOnly ? 1 : 0) }
+    var charityOnly = false
+    var count: Int { (types.isEmpty ? 0 : 1) + (when == .any ? 0 : 1) + (goingOnly ? 1 : 0) + (organizingOnly ? 1 : 0) + (charityOnly ? 1 : 0) }
 }
 
 struct EventsView: View {
@@ -47,6 +48,7 @@ struct EventsView: View {
         }
         if filter.goingOnly { list = list.filter { $0.attendeeIDs.contains(store.meID) } }
         if filter.organizingOnly { list = list.filter { $0.organizerID == store.meID } }
+        if filter.charityOnly { list = list.filter(\.organizerIsCharity) }
         switch sort {
         case .soonest: return list.sorted { $0.date < $1.date }
         case .popular: return list.sorted { $0.attendeeIDs.count > $1.attendeeIDs.count }
@@ -94,6 +96,7 @@ struct EventsView: View {
                 ForEach(EventType.allCases.filter { filter.types.contains($0) }) { Pill(text: $0.rawValue, symbol: $0.symbol, tint: $0.gradient.0) }
                 if filter.goingOnly { Pill(text: "Going", symbol: "checkmark.circle.fill") }
                 if filter.organizingOnly { Pill(text: "Organizing", symbol: "star.fill") }
+                if filter.charityOnly { Pill(text: "Charity", symbol: "heart.fill") }
             }
         }
         .padding(.vertical, 12)
@@ -136,6 +139,9 @@ struct EventFilterSheet: View {
                     section("Mine") {
                         Toggle("Only events I'm going to", isOn: $filter.goingOnly)
                         Toggle("Only events I organize", isOn: $filter.organizingOnly)
+                    }
+                    section("Organizer") {
+                        Toggle("Charity events only", isOn: $filter.charityOnly)
                     }
                     .font(.app(16, .medium)).tint(Palette.primary)
                 }

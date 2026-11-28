@@ -5,7 +5,7 @@ import CoreLocation
 @MainActor
 @Observable
 final class Store {
-    /// TODO(backend): temporary. The email form only pretends to sign in until the backend supports it.
+    /// Keeps the email preview available for browsing without an account.
     var emailPreviewSession = false
     /// First-run flow after sign-up (interests, location, communities). While true the app shows `OnboardingView`.
     var onboardingPending = false
@@ -19,6 +19,7 @@ final class Store {
     var bio = "Always up for a clean-up, and a coffee afterwards."
     /// Search origin for nearby communities and events. Set during onboarding, defaults to central Munich.
     var origin = AppConfig.defaultLocation
+    var charityProfile: APICharity?
     var tab: AppTab = .feed
     var toast: String?
     var chatPath: [String] = []

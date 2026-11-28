@@ -1,5 +1,10 @@
 import time
 import uuid
+import base64
+import hashlib
+import hmac
+import os
+import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -26,6 +31,36 @@ class AuthError(Exception):
 class AppleClaims:
     sub: str
     email: str | None = None
+
+
+def hash_password(password: str) -> str:
+    """Hash with the stdlib scrypt KDF; the encoded value contains its salt and parameters."""
+    salt = os.urandom(16)
+    key = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1, dklen=32)
+    enc = base64.urlsafe_b64encode
+    return f"scrypt$16384$8$1${enc(salt).decode()}${enc(key).decode()}"
+
+
+def verify_password(password: str, encoded: str) -> bool:
+    try:
+        algorithm, n, r, p, salt_text, key_text = encoded.split("$", 5)
+        if algorithm != "scrypt":
+            return False
+        salt = base64.urlsafe_b64decode(salt_text.encode())
+        expected = base64.urlsafe_b64decode(key_text.encode())
+        actual = hashlib.scrypt(password.encode(), salt=salt, n=int(n), r=int(r), p=int(p), dklen=len(expected))
+        return hmac.compare_digest(actual, expected)
+    except (ValueError, TypeError):
+        return False
+
+
+def create_one_time_token() -> tuple[str, str]:
+    raw = secrets.token_urlsafe(32)
+    return raw, hashlib.sha256(raw.encode()).hexdigest()
+
+
+def hash_one_time_token(raw: str) -> str:
+    return hashlib.sha256(raw.encode()).hexdigest()
 
 
 # Simple in-memory cache: {"jwks": <dict>, "fetched_at": <monotonic seconds>}

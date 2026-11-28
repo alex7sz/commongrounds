@@ -14,6 +14,13 @@ class Settings:
     apns_key_id: str | None
     apns_team_id: str | None
     apns_sandbox: bool  # true for builds run from Xcode, false for TestFlight/App Store
+    charity_demo_code: str | None
+    charity_admin_token: str | None
+    smtp_host: str | None
+    smtp_port: int
+    smtp_username: str | None
+    smtp_password: str | None
+    email_from: str
 
 
 def _load() -> Settings:
@@ -26,6 +33,13 @@ def _load() -> Settings:
         apns_key_id=os.environ.get("APNS_KEY_ID") or None,
         apns_team_id=os.environ.get("APNS_TEAM_ID") or None,
         apns_sandbox=os.environ.get("APNS_SANDBOX") == "1",
+        charity_demo_code=os.environ.get("CHARITY_DEMO_CODE"),
+        charity_admin_token=os.environ.get("CHARITY_ADMIN_TOKEN"),
+        smtp_host=os.environ.get("SMTP_HOST"),
+        smtp_port=int(os.environ.get("SMTP_PORT", "587")),
+        smtp_username=os.environ.get("SMTP_USERNAME"),
+        smtp_password=os.environ.get("SMTP_PASSWORD"),
+        email_from=os.environ.get("EMAIL_FROM", "Common Ground <noreply@example.com>"),
     )
 
 

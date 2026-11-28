@@ -149,3 +149,153 @@ def test_login_fills_in_a_missing_name_but_keeps_an_existing_one(client, monkeyp
     assert login("Marcel Dietl") == "Marcel Dietl"
     assert login("Someone Else") == "Marcel Dietl"
     assert login(None) == "Marcel Dietl"
+
+
+def test_email_registration_and_login_hashes_password(client, monkeypatch):
+    import dataclasses
+
+    from app.modules.users import router as users_router
+
+    monkeypatch.setattr(users_router, "settings", dataclasses.replace(users_router.settings, dev_login=True))
+    registered = client.post(
+        "/auth/email/register", json={"name": "Email Ada", "email": "ADA@example.com", "password": "correct horse"}
+    )
+    assert registered.status_code == 200
+    token = registered.json()["access_token"]
+    me = client.get("/me", headers={"Authorization": f"Bearer {token}"}).json()
+    assert me["email"] == "ada@example.com" and me["account_type"] == "member"
+
+    wrong = client.post("/auth/email/login", json={"email": "ada@example.com", "password": "wrongpass"})
+    assert wrong.status_code == 401
+    right = client.post("/auth/email/login", json={"email": "ada@example.com", "password": "correct horse"})
+    assert right.status_code == 200
+
+
+def test_charity_registration_is_pending_without_demo_code(client, monkeypatch):
+    import dataclasses
+
+    from app.modules.users import router as users_router
+
+    monkeypatch.setattr(
+        users_router, "settings", dataclasses.replace(users_router.settings, dev_login=False, charity_demo_code=None)
+    )
+    monkeypatch.setattr(users_router, "_send_auth_email", lambda *args: None)
+    response = client.post(
+        "/auth/charity/register",
+        json={
+            "name": "Org Admin", "email": "hello@charity.example", "password": "correct horse",
+            "legal_name": "Example Charity", "website_url": "https://charity.example",
+            "donation_url": "https://charity.example/donate", "city": "Munich",
+        },
+    )
+    assert response.status_code == 200
+    headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
+    charity = client.get("/me/charity", headers=headers)
+    assert charity.status_code == 200 and charity.json()["verification_status"] == "pending"
+
+
+def test_charity_demo_code_verifies_only_in_dev(client, monkeypatch):
+    import dataclasses
+
+    from app.modules.users import router as users_router
+
+    monkeypatch.setattr(
+        users_router, "settings", dataclasses.replace(users_router.settings, dev_login=True, charity_demo_code="demo")
+    )
+    response = client.post(
+        "/auth/charity/register",
+        json={
+            "name": "Org Admin", "email": "demo@charity.example", "password": "correct horse",
+            "legal_name": "Demo Charity", "website_url": "https://demo.example",
+            "donation_url": "https://demo.example/donate", "city": "Munich", "demo_code": "demo",
+        },
+    )
+    assert response.status_code == 200
+    headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
+    assert client.get("/me/charity", headers=headers).json()["verification_status"] == "verified"
+
+
+def _setup(monkeypatch, proof=None):
+    import dataclasses
+
+    from app.modules.users import charity_trust, router as users_router
+
+    monkeypatch.setattr(
+        users_router, "settings", dataclasses.replace(users_router.settings, dev_login=False, charity_demo_code=None)
+    )
+    tokens = []
+    monkeypatch.setattr(users_router, "_send_auth_email", lambda r, s, b, raw: tokens.append(raw))
+    monkeypatch.setattr(charity_trust, "fetch_proof", lambda host: proof(host) if proof else "")
+    return tokens
+
+
+def _register(client, email, website, legal="Org e.V.", donation=None):
+    return client.post("/auth/charity/register", json={
+        "name": "Org", "email": email, "password": "correct horse", "legal_name": legal,
+        "website_url": website, "donation_url": donation or website + "/donate", "city": "Munich",
+    })
+
+
+def _auth(response):
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+def test_badge_needs_email_on_domain_and_website_proof(client, monkeypatch):
+    tokens = _setup(monkeypatch)
+    r = _register(client, "info@dm-help.example", "https://www.dm-help.example")
+    assert r.status_code == 200
+    h = _auth(r)
+    me = client.get("/me/charity", headers=h).json()
+    # email confirmation alone is not enough
+    client.post("/auth/email/verify", json={"token": tokens[0]})
+    assert client.get("/me/charity", headers=h).json()["verification_status"] == "pending"
+    # wrong proof is rejected
+    assert client.post("/me/charity/check-website", headers=h).status_code == 422
+    # right proof + confirmed email + domain match = verified
+    from app.modules.users import charity_trust
+    monkeypatch.setattr(charity_trust, "fetch_proof", lambda host: f"hello {me['proof_token']}")
+    out = client.post("/me/charity/check-website", headers=h).json()
+    assert out["verification_status"] == "verified" and out["website_proven"] and out["email_confirmed"]
+
+
+def test_free_mail_never_verifies_even_with_proof(client, monkeypatch):
+    tokens = _setup(monkeypatch, proof=lambda host: "x" * 40)
+    r = _register(client, "someone@gmail.com", "https://gmail.com", legal="Mail Org")
+    h = _auth(r)
+    token = client.get("/me/charity", headers=h).json()["proof_token"]
+    from app.modules.users import charity_trust
+    monkeypatch.setattr(charity_trust, "fetch_proof", lambda host: token)
+    client.post("/auth/email/verify", json={"token": tokens[0]})
+    assert client.post("/me/charity/check-website", headers=h).json()["verification_status"] == "pending"
+
+
+def test_donation_link_must_be_on_own_site_or_known_platform(client, monkeypatch):
+    _setup(monkeypatch)
+    bad = _register(client, "a@good-cause.example", "https://good-cause.example", donation="https://evil.example/pay")
+    assert bad.status_code == 422
+    ok = _register(client, "a@good-cause.example", "https://good-cause.example", donation="https://www.paypal.me/goodcause")
+    assert ok.status_code == 200
+
+
+def test_duplicates_and_lookalikes_are_rejected(client, monkeypatch):
+    _setup(monkeypatch)
+    assert _register(client, "a@rotes-kreuz.example", "https://rotes-kreuz.example", legal="Rotes Kreuz Muenchen").status_code == 200
+    assert _register(client, "b@x.example", "https://rotes-kreuz.example", legal="Other").status_code == 409
+    assert _register(client, "c@x.example", "https://rotes-kreuz-muenchen.example", legal="rotes kreuz münchen").status_code == 409
+    assert _register(client, "d@x.example", "https://rotes-kreuzz.example", legal="Different Name").status_code == 409
+
+
+def test_reports_suspend_the_badge(client, monkeypatch):
+    _setup(monkeypatch)
+    r = _register(client, "a@clean-water.example", "https://clean-water.example", legal="Clean Water")
+    cid = client.get("/me/charity", headers=_auth(r)).json()["id"]
+    statuses = []
+    for n in range(3):
+        u = client.post("/auth/email/register", json={"name": f"U{n}", "email": f"u{n}@example.com", "password": "correct horse"})
+        assert u.status_code == 200
+        client.post("/auth/email/login", json={"email": f"u{n}@example.com", "password": "correct horse"})
+        rep = client.post(f"/charities/{cid}/report", json={"reason": "fake donation page"}, headers=_auth(u))
+        assert rep.status_code == 200
+    assert client.get("/me/charity", headers=_auth(r)).json()["verification_status"] == "suspended"
+    # reporting twice or reporting yourself does not count
+    assert client.post(f"/charities/{cid}/report", json={"reason": "my own"}, headers=_auth(r)).status_code == 422

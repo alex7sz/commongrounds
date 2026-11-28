@@ -10,6 +10,7 @@ struct ProfileView: View {
     @Environment(NotificationSettings.self) private var notificationSettings
     @State private var showFinder = false
     @State private var managing: Community?
+    @State private var verifyingCharity = false
 
     private func close() { withAnimation(.snappy(duration: 0.3)) { store.showProfile = false } }
 
@@ -84,9 +85,32 @@ struct ProfileView: View {
     private var identity: some View {
         VStack(spacing: 8) {
             Text(store.me.name).font(.app(26, .heavy)).foregroundStyle(Palette.ink)
+            if let charity = store.charityProfile {
+                charityBadge(charity)
+            }
             infoRow("calendar", "Member since March")
         }
         .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private func charityBadge(_ charity: APICharity) -> some View {
+        let status = charity.verificationStatus
+        let verified = status == "verified"
+        VStack(spacing: 8) {
+            HStack(spacing: 5) {
+                Image(systemName: verified ? "checkmark.seal.fill" : "exclamationmark.shield.fill")
+                Text(verified ? "Verified website" : status == "suspended" ? "Badge hidden: under review" : "Not verified yet")
+            }
+            .font(.app(13, .semibold)).foregroundStyle(verified ? Palette.primary : Palette.terracotta)
+            if verified {
+                Text("We checked \(charity.websiteHost) belongs to this account. This is not an endorsement.")
+                    .font(.app(12)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+            } else if status == "pending" {
+                Button("Verify your charity") { verifyingCharity = true }
+                    .font(.app(13, .semibold)).foregroundStyle(Palette.primary)
+            }
+        }
+        .sheet(isPresented: $verifyingCharity) { CharityVerifyView(charity: charity) }
     }
 
     private func infoRow(_ symbol: String, _ text: String) -> some View {
@@ -424,5 +448,76 @@ private extension UIImage {
         let f = maxSide / longest
         let target = CGSize(width: size.width * f, height: size.height * f)
         return UIGraphicsImageRenderer(size: target).image { _ in draw(in: CGRect(origin: .zero, size: target)) }
+    }
+}
+
+
+/// Steps a charity completes to earn the badge: confirm the email, then prove the website is theirs.
+struct CharityVerifyView: View {
+    let charity: APICharity
+    @Environment(Store.self) private var store
+    @Environment(AuthStore.self) private var auth
+    @Environment(\.dismiss) private var dismiss
+    @State private var code = ""
+    @State private var message: String?
+    @State private var busy = false
+    @State private var failed = false
+
+    private var current: APICharity { store.charityProfile ?? charity }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text("To get the verified badge you need to do two things. We never check who you are, only that the email address and the website belong to the same organization.")
+                        .font(.app(14)).foregroundStyle(Palette.muted)
+                    step(1, "Confirm your email", done: current.emailConfirmed) {
+                        Text("Your email must be on \(current.websiteHost) (Gmail and similar do not count). Paste the code from the email we sent.")
+                            .font(.app(13)).foregroundStyle(Palette.muted)
+                        TextField("Code from the email", text: $code).textInputAutocapitalization(.never).autocorrectionDisabled().fieldStyle()
+                        Button("Confirm email") { confirmEmail() }.disabled(code.count < 20 || busy)
+                    }
+                    step(2, "Prove your website is yours", done: current.websiteProven) {
+                        Text("Create a text file at https://\(current.websiteHost)/.well-known/common-ground.txt that contains this code, then tap Check.")
+                            .font(.app(13)).foregroundStyle(Palette.muted)
+                        if let token = current.proofToken { Text(token).font(.system(.footnote, design: .monospaced)).textSelection(.enabled).padding(10).card() }
+                        Button("Check my website") { checkWebsite() }.disabled(busy)
+                    }
+                    if let message {
+                        if failed { ErrorBanner(text: message) }
+                        else { Label(message, systemImage: "checkmark.circle.fill").font(.app(14, .semibold)).foregroundStyle(Palette.primary) }
+                    }
+                }
+                .padding(20)
+            }
+            .background(Palette.cream).navigationTitle("Verify charity").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+
+    private func step(_ n: Int, _ title: String, done: Bool, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("\(n). \(title)", systemImage: done ? "checkmark.circle.fill" : "circle").font(.app(16, .semibold))
+                .foregroundStyle(done ? Palette.primary : Palette.ink)
+            if !done { content() }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func confirmEmail() {
+        run { let r: APIActionResult = try await auth.api.request("/auth/email/verify", method: "POST", body: ["token": code.trimmingCharacters(in: .whitespacesAndNewlines)]); return r.message }
+    }
+
+    private func checkWebsite() {
+        run { let _: APICharity = try await auth.api.request("/me/charity/check-website", method: "POST"); return "Website confirmed." }
+    }
+
+    private func run(_ work: @escaping () async throws -> String) {
+        busy = true; message = nil; failed = false
+        Task {
+            do { message = try await work() } catch { message = friendlyMessage(error); failed = true }
+            store.charityProfile = try? await auth.api.request("/me/charity")
+            busy = false
+        }
     }
 }
