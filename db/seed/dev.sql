@@ -3,7 +3,7 @@
 -- so running it twice changes nothing. It never updates or deletes existing rows.
 -- Seed users cannot log in (no real Apple token); they only author content.
 --
--- Load:  docker compose exec -T db psql -U app -v ON_ERROR_STOP=1 < db/seed/dev.sql
+-- Load:  docker compose exec -T db psql -U app -1 -v ON_ERROR_STOP=1 < db/seed/dev.sql
 
 -- Users
 INSERT INTO users (id, apple_sub, name) VALUES
@@ -160,13 +160,22 @@ FROM (VALUES
 JOIN impact_tags t ON t.slug = v.slug
 ON CONFLICT DO NOTHING;
 
--- Participants: organizers on events; the Neubiberg skill request has one accepted and one pending helper
+-- Participants: every post has its author as accepted organizer (as the API does);
+-- the Neubiberg skill request also has one accepted and one pending helper
 INSERT INTO event_participants (event_id, user_id, role, status) VALUES
     ('5eed0000-0000-4000-8000-000000000201', '5eed0000-0000-4000-8000-000000000001', 'organizer', 'accepted'),
-    ('5eed0000-0000-4000-8000-000000000201', '5eed0000-0000-4000-8000-000000000003', 'participant', 'accepted'),
+    ('5eed0000-0000-4000-8000-000000000202', '5eed0000-0000-4000-8000-000000000001', 'organizer', 'accepted'),
+    ('5eed0000-0000-4000-8000-000000000203', '5eed0000-0000-4000-8000-000000000002', 'organizer', 'accepted'),
     ('5eed0000-0000-4000-8000-000000000204', '5eed0000-0000-4000-8000-000000000002', 'organizer', 'accepted'),
+    ('5eed0000-0000-4000-8000-000000000205', '5eed0000-0000-4000-8000-000000000002', 'organizer', 'accepted'),
+    ('5eed0000-0000-4000-8000-000000000206', '5eed0000-0000-4000-8000-000000000001', 'organizer', 'accepted'),
     ('5eed0000-0000-4000-8000-000000000207', '5eed0000-0000-4000-8000-000000000003', 'organizer', 'accepted'),
+    ('5eed0000-0000-4000-8000-000000000208', '5eed0000-0000-4000-8000-000000000003', 'organizer', 'accepted'),
+    ('5eed0000-0000-4000-8000-000000000209', '5eed0000-0000-4000-8000-000000000002', 'organizer', 'accepted'),
     ('5eed0000-0000-4000-8000-000000000210', '5eed0000-0000-4000-8000-000000000001', 'organizer', 'accepted'),
+    ('5eed0000-0000-4000-8000-000000000211', '5eed0000-0000-4000-8000-000000000003', 'organizer', 'accepted'),
+    ('5eed0000-0000-4000-8000-000000000212', '5eed0000-0000-4000-8000-000000000001', 'organizer', 'accepted'),
+    ('5eed0000-0000-4000-8000-000000000201', '5eed0000-0000-4000-8000-000000000003', 'participant', 'accepted'),
     ('5eed0000-0000-4000-8000-000000000202', '5eed0000-0000-4000-8000-000000000002', 'participant', 'accepted'),
     ('5eed0000-0000-4000-8000-000000000202', '5eed0000-0000-4000-8000-000000000003', 'participant', 'pending')
 ON CONFLICT DO NOTHING;

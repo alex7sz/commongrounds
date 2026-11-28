@@ -14,7 +14,7 @@ Neighbourhood anti-loneliness app: SwiftUI iOS client, FastAPI backend, Postgres
 cp .env.example .env
 docker compose up -d --build   # db, flyway migrations, backend
 curl localhost:8000/health
-docker compose logs flyway     # expect "Successfully applied 1 migration"
+docker compose logs flyway     # a fresh database applies all migrations (currently 3)
 docker compose exec db psql -U app -c '\dt'   # check tables
 ```
 
@@ -44,8 +44,10 @@ production). It is idempotent: fixed UUIDs and `ON CONFLICT DO NOTHING`, and it 
 deletes existing rows. The seed users cannot log in.
 
 ```bash
-docker compose exec -T db psql -U app -v ON_ERROR_STOP=1 < db/seed/dev.sql
+docker compose exec -T db psql -U app -1 -v ON_ERROR_STOP=1 < db/seed/dev.sql
 ```
+
+Run it from the repo root with the stack up.
 
 ## Configuration
 

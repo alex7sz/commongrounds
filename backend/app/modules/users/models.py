@@ -11,7 +11,7 @@ from app.core.db import Base
 class User(Base):
     __tablename__ = "users"
 
-    # `location` (geography) is intentionally not mapped yet; no task needs it.
+    # The old `location` column was dropped in V2; users have no location.
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid()
     )
