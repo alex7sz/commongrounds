@@ -40,6 +40,7 @@
 		B4421262D6F4884F6139D7AA /* DistrictBoundaries.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8816A815DA87A4F53487A692 /* DistrictBoundaries.swift */; };
 		B644011EEF64351434297558 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12907CAC4C7D7B2CF4942658 /* Components.swift */; };
 		B895082C46FF4D343C133E41 /* CommonGroundsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70752ECB3F773C80EF5A519 /* CommonGroundsApp.swift */; };
+		BA59408788BBEE6C127F4020 /* ExchangeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6D05FD9132875E9B1C1FC6B /* ExchangeView.swift */; };
 		BF7655890522724131011B64 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56AF00CEEE9A7F4D235B9EA9 /* APIClient.swift */; };
 		C91E11A51661CF00654C4066 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB6837466A86867679DDAA35 /* Theme.swift */; };
 		C92D3647437A172C31D73CF2 /* DomainModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E3C8D25DC920163D6C71C3C /* DomainModels.swift */; };
@@ -105,6 +106,7 @@
 		C70752ECB3F773C80EF5A519 /* CommonGroundsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommonGroundsApp.swift; sourceTree = "<group>"; };
 		C8988CC409FCD7D002A7E930 /* Geist-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Geist-Regular.ttf"; sourceTree = "<group>"; };
 		D193FB4207129000BB32906F /* NewsfeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewsfeedView.swift; sourceTree = "<group>"; };
+		D6D05FD9132875E9B1C1FC6B /* ExchangeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExchangeView.swift; sourceTree = "<group>"; };
 		D76149D3CF90010F8C8BE366 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		E4EE4B9D3D205D5172277D24 /* GeoJSONShapeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeoJSONShapeTests.swift; sourceTree = "<group>"; };
 		E9F903DCAD410F3C33C1A624 /* LiveChatSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveChatSocket.swift; sourceTree = "<group>"; };
@@ -220,6 +222,14 @@
 			path = Domain;
 			sourceTree = "<group>";
 		};
+		7C6A563502ADE97B2D464325 /* Exchange */ = {
+			isa = PBXGroup;
+			children = (
+				D6D05FD9132875E9B1C1FC6B /* ExchangeView.swift */,
+			);
+			path = Exchange;
+			sourceTree = "<group>";
+		};
 		8BAE8C86821B0D0EB9ECF758 = {
 			isa = PBXGroup;
 			children = (
@@ -237,6 +247,7 @@
 				CA06209DAA530B4B16297167 /* Chats */,
 				A4F9E27AC627EF1192D31B77 /* Communities */,
 				3C3F3510A883EC0595D778CF /* Events */,
+				7C6A563502ADE97B2D464325 /* Exchange */,
 				2AABF77F44861DAE82B33760 /* Login */,
 				38D5BB973CF7457D05FF5215 /* Newsfeed */,
 				ABA75F8E255462DA95D73C08 /* Offered */,
@@ -472,6 +483,7 @@
 				B4421262D6F4884F6139D7AA /* DistrictBoundaries.swift in Sources */,
 				C92D3647437A172C31D73CF2 /* DomainModels.swift in Sources */,
 				A8ED777DAF1DB1C0C2FD377F /* EventsView.swift in Sources */,
+				BA59408788BBEE6C127F4020 /* ExchangeView.swift in Sources */,
 				9C96ED8463034AAE50B7A658 /* LiveChatSocket.swift in Sources */,
 				01084F7DABE43D8C753E893D /* LocationProvider.swift in Sources */,
 				3AD35D0DCE099C5499F02747 /* LoginView.swift in Sources */,

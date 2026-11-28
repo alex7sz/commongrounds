@@ -287,7 +287,7 @@ struct Chat: Identifiable, Hashable {
     var askerID: String? = nil    // the person who asked for the offer in that chat
 }
 
-enum AppTab: Hashable { case feed, events, wanted, offers, messages }
+enum AppTab: Hashable { case feed, events, exchange, messages }
 
 // MARK: - Helpers
 
