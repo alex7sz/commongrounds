@@ -6,6 +6,7 @@ import MapKit
 struct ProfileView: View {
     @Environment(Store.self) private var store
     @Environment(AuthStore.self) private var auth
+    @Environment(NotificationSettings.self) private var notificationSettings
     @Environment(\.dismiss) private var dismiss
     @State private var managing: Community?
 
@@ -36,6 +37,20 @@ struct ProfileView: View {
                         Pill(text: "3 items kept out of the bin", symbol: "arrow.3.trianglepath", tint: Palette.terracotta)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("NOTIFICATIONS").font(.app(12, .bold)).foregroundStyle(Palette.muted)
+                        Toggle(isOn: Binding(get: { notificationSettings.chatNotificationsEnabled }, set: { enabled in
+                            notificationSettings.setChatNotificationsEnabled(enabled)
+                        })) {
+                            Label("New chat messages", systemImage: "bell.fill")
+                                .font(.app(16, .semibold))
+                        }
+                        .tint(Palette.primary)
+                        Text("Choose whether Common Ground can alert you about incoming chat messages.")
+                            .font(.app(12)).foregroundStyle(Palette.muted)
+                    }
+                    .padding(14).card()
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text("MY COMMUNITIES").font(.app(12, .bold)).foregroundStyle(Palette.muted)

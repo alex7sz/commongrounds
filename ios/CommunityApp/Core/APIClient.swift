@@ -29,6 +29,14 @@ struct APIClient {
         self.session = session
     }
 
+    func websocketURL(_ path: String) -> URL? {
+        guard var components = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false),
+              let token = tokenProvider() else { return nil }
+        components.scheme = components.scheme == "https" ? "wss" : "ws"
+        components.queryItems = (components.queryItems ?? []) + [URLQueryItem(name: "token", value: token)]
+        return components.url
+    }
+
     private static let decoder: JSONDecoder = {
         let d = JSONDecoder()
         d.keyDecodingStrategy = .convertFromSnakeCase
@@ -92,7 +100,7 @@ private struct AnyEncodable: Encodable {
     func encode(to encoder: Encoder) throws { try value.encode(to: encoder) }
 }
 
-private extension JSONDecoder.DateDecodingStrategy {
+extension JSONDecoder.DateDecodingStrategy {
     static var iso8601WithFractionalFallback: JSONDecoder.DateDecodingStrategy {
         .custom { decoder in
             let s = try decoder.singleValueContainer().decode(String.self)

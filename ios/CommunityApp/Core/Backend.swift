@@ -53,6 +53,7 @@ extension Store {
         disconnect()
         self.api = api
         self.onUnauthorized = onUnauthorized
+        NotificationSettings.shared.start(api: api)
         meID = ""
         users = []; communities = []; joined = []; selected = []
         events = []; skills = []; resources = []; chats = []
@@ -69,6 +70,7 @@ extension Store {
     func disconnect() {
         refreshTask?.cancel(); refreshTask = nil
         pollTask?.cancel(); pollTask = nil
+        liveChatSocket?.stop(); liveChatSocket = nil
         guard api != nil else { return }
         api = nil
         onUnauthorized = nil
@@ -321,16 +323,35 @@ extension Store {
         }
     }
 
-    /// Polls the open chat every 3 seconds while it is on screen.
+    /// Opens the live stream for the chat. HTTP remains the durable fallback and is used for history.
     func startPolling(_ chatID: String) {
         pollTask?.cancel()
-        pollTask = Task { [weak self] in
-            while !Task.isCancelled {
-                guard let self, self.tab == .messages, self.chatPath.last == chatID else { return }
-                await self.loadMessages(chatID)
-                try? await Task.sleep(for: .seconds(3))
-            }
+        liveChatSocket?.stop()
+        guard let api, let url = api.websocketURL("/chats/\(chatID)/socket") else { return }
+        let socket = LiveChatSocket(url: url)
+        socket.onMessage = { [weak self] message in self?.receiveLiveMessage(message, in: chatID) }
+        socket.onTyping = { [weak self] userID, isTyping in
+            guard let self, userID != self.meID else { return }
+            if isTyping { self.typingUserIDs.insert(userID) } else { self.typingUserIDs.remove(userID) }
         }
+        liveChatSocket = socket
+        socket.start()
+        Task { await loadMessages(chatID) }
+    }
+
+    func setTyping(_ isTyping: Bool, in chatID: String) {
+        guard liveChatSocket != nil, chatPath.last == chatID else { return }
+        liveChatSocket?.sendTyping(isTyping)
+    }
+
+    private func receiveLiveMessage(_ m: APIMessage, in chatID: String) {
+        guard let i = chats.firstIndex(where: { $0.id == chatID }), seenMessageIDs.insert(m.id).inserted else { return }
+        if let id = m.userId, users.first(where: { $0.id == id }) == nil {
+            users.append(User(id: id, name: m.userName ?? "Neighbor", tintIndex: Store.tintIndex(id)))
+        }
+        chats[i].messages.append(message(from: m))
+        lastMessageAt[chatID] = max(lastMessageAt[chatID] ?? .distantPast, m.createdAt)
+        if chatPath.last == chatID { chats[i].unread = 0 }
     }
 
     func sendLive(_ text: String, in chatID: String) {

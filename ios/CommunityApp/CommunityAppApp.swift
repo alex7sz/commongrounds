@@ -2,8 +2,10 @@ import SwiftUI
 
 @main
 struct CommunityAppApp: App {
+    @UIApplicationDelegateAdaptor(PushNotificationDelegate.self) private var pushDelegate
     @State private var auth = AuthStore()
     @State private var store = Store()
+    private let notificationSettings = NotificationSettings.shared
 
     init() { AppFonts.register() }
 
@@ -12,6 +14,7 @@ struct CommunityAppApp: App {
             RootView()
                 .environment(auth)
                 .environment(store)
+                .environment(notificationSettings)
         }
     }
 }
