@@ -201,6 +201,10 @@ struct WantedRequest: Identifiable, Hashable {
 enum OfferCategory: String, CaseIterable, Identifiable {
     case food = "Food", clothing = "Clothing", household = "Household", hygiene = "Hygiene", toys = "Toys", school = "School"
     case tutoring = "Tutoring", tech = "Tech help", repair = "Repair", care = "Company", other = "Other"
+    /// Offers of time or know-how rather than things.
+    var isSkill: Bool { [.tutoring, .tech, .repair, .care].contains(self) }
+    static var things: [OfferCategory] { allCases.filter { !$0.isSkill } }
+    static var skills: [OfferCategory] { allCases.filter { $0.isSkill || $0 == .other } }
     var id: String { rawValue }
     private var wanted: WantedCategory { WantedCategory(rawValue: rawValue) ?? .food }
     var symbol: String { wanted.symbol }
@@ -242,7 +246,13 @@ struct OfferItem: Identifiable, Hashable {
     var distance: String
     var reservedByID: String? = nil
     var postedAgo: String
+    var pickup: String = ""              // free text: when it can be picked up
+    var interestedIDs: [String] = []     // people who wrote to the owner, chat is open
+    var givenToID: String? = nil         // set when the owner confirms "Handed over"
     var imageName: String? { UIImage(named: "res-" + id) != nil ? "res-" + id : nil }
+    var isGiven: Bool { givenToID != nil }
+    /// Photo the owner added when posting (stored on the device).
+    var userPhoto: UIImage? { UIImage(contentsOfFile: URL.documentsDirectory.appending(path: "offer-\(id).jpg").path) }
 }
 
 extension EventType: FilterCategory {
@@ -272,6 +282,8 @@ struct Chat: Identifiable, Hashable {
     var tint: Color
     var helpID: String? = nil     // wanted request this private chat belongs to
     var helperID: String? = nil   // the helper in that chat
+    var offerID: String? = nil    // offer this private chat is about
+    var askerID: String? = nil    // the person who asked for the offer in that chat
 }
 
 enum AppTab: Hashable { case feed, events, wanted, offers, messages }
@@ -294,3 +306,7 @@ extension Event {
     /// Stable cover photo per event, so cards don't all look the same.
     var coverName: String { type.photoName(id.unicodeScalars.reduce(0) { $0 + Int($1.value) }) }
 }
+
+/// Navigation values to jump between an offer and a matching request.
+struct WantedRef: Hashable { let id: String }
+struct OfferRef: Hashable { let id: String }

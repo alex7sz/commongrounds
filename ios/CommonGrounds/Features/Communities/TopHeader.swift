@@ -9,16 +9,12 @@ struct TopHeader: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            ZStack {
-                HStack(alignment: .center, spacing: 8) {
-                    Image("LogoMark").resizable().scaledToFit().frame(width: 26, height: 26)
-                    Text("common grounds").font(.app(22, .bold)).tracking(-0.6).foregroundStyle(Palette.ink)
-                        .baselineOffset(1.5)
-                }
-                HStack {
-                    Spacer()
-                    Button { withAnimation(.snappy(duration: 0.3)) { store.showProfile = true } } label: { AvatarView(user: store.me, size: 36) }.buttonStyle(.plain)
-                }
+            HStack(alignment: .center, spacing: 8) {
+                Image("LogoMark").resizable().scaledToFit().frame(width: 26, height: 26)
+                Text("common grounds").font(.app(22, .bold)).tracking(-0.6).foregroundStyle(Palette.ink)
+                    .baselineOffset(1.5)
+                Spacer()
+                Button { withAnimation(.snappy(duration: 0.3)) { store.showProfile = true } } label: { AvatarView(user: store.me, size: 36) }.buttonStyle(.plain)
             }
             .padding(.horizontal, 16)
 

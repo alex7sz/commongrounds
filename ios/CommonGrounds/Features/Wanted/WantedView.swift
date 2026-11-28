@@ -3,11 +3,14 @@ import SwiftUI
 struct WantedView: View {
     @Environment(Store.self) private var store
     @State private var categories: Set<WantedCategory> = []
-    @State private var scope = 0   // 0 all, 1 I'm helping, 2 my requests
+    @State private var scope = 0   // 0 all, 1 I'm helping, 2 I'm seeking
     @State private var query = ""
     @State private var showCreate = false
     @State private var scrolling = false
     @State private var showFilter = false
+    #if DEBUG
+    @State private var debugWanted: String?
+    #endif
 
     private var requests: [WantedRequest] {
         store.wanted.filter { store.active.contains($0.communityID) }
@@ -19,7 +22,7 @@ struct WantedView: View {
                 }
             }
             // search and category filter only apply to the "All" list
-            // "All" shows only open requests from others; yours are under "My requests"
+            // "All" shows only open requests from others; yours are under "I'm seeking"
             .filter { scope != 0 || (!$0.isFulfilled && $0.requesterID != store.meID) }
             .filter { scope != 0 || categories.isEmpty || categories.contains($0.category) }
             .filter { scope != 0 || query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) || ($0.organization ?? "").localizedCaseInsensitiveContains(query) }
@@ -32,7 +35,7 @@ struct WantedView: View {
             ScreenFrame {
                 ZStack(alignment: .bottomTrailing) {
                     VStack(spacing: 0) {
-                        ScopeHeader(titles: ["All", "I'm helping", "My requests"], selection: $scope,
+                        ScopeHeader(titles: ["All", "I'm helping", "I'm seeking"], selection: $scope,
                                     searchPlaceholder: "Search what's needed", query: $query,
                                     filtersActive: filtersActive, onClear: { categories = [] }) {
                             Button { showFilter = true } label: { FilterIcon(active: filtersActive) }.buttonStyle(.plain)
@@ -45,7 +48,7 @@ struct WantedView: View {
                                 if requests.isEmpty {
                                     switch scope {
                                     case 1: EmptyState(symbol: "hand.raised", title: "Not helping yet", message: "Tap \"I can help\" on a request to get started.")
-                                    case 2: EmptyState(symbol: "magnifyingglass", title: "No requests yet", message: "Tap + to ask for something your charity or neighbors need.")
+                                    case 2: EmptyState(symbol: "hand.raised", title: "Nothing sought yet", message: "Tap + to ask for something your charity or neighbors need.")
                                     default: EmptyState(symbol: "hand.raised", title: "Nothing wanted here", message: "Is your charity or neighbor searching for something? Post it.")
                                     }
                                 }
@@ -63,6 +66,12 @@ struct WantedView: View {
                 .onScrollActivity($scrolling)
             }
             .navigationDestination(for: String.self) { WantedDetailView(wantedID: $0) }
+            .navigationDestination(for: OfferRef.self) { OfferDetailView(itemID: $0.id) }
+            #if DEBUG
+            // `-openWanted <id>` pushes that request (simulator checks)
+            .navigationDestination(item: $debugWanted) { WantedDetailView(wantedID: $0) }
+            .task { if let id = UserDefaults.standard.string(forKey: "openWanted") { debugWanted = id } }
+            #endif
             .navigationDestination(isPresented: $showCreate) { CreateWantedView() }
         }
     }
@@ -151,14 +160,21 @@ struct WantedDetailView: View {
             let mine = s.requesterID == store.meID
             let helped = s.helperIDs.contains(store.meID)
             let pending = s.pendingHelperIDs.contains(store.meID)
-            DetailScaffold {
-                SymbolBanner(symbol: s.category.symbol, colors: (s.category.tint, s.category.tint.opacity(0.55)))
+            // no banner: the page starts with the title
+            TextDetailScaffold {
+                Pill(text: s.category.rawValue, symbol: s.category.symbol, tint: s.category.tint)
+                if s.isFulfilled { Pill(text: "Fulfilled", symbol: "checkmark.seal.fill", tint: Palette.primary) }
+            } trailing: {
+                if mine {
+                    Button { showEdit = true } label: {
+                        Text("Edit").font(.app(15, .semibold)).foregroundStyle(Palette.ink)
+                            .padding(.horizontal, 16).frame(height: 40)
+                            .background(Palette.surface, in: Capsule()).overlay(Capsule().stroke(Palette.line, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
             } content: {
                     VStack(alignment: .leading, spacing: 18) {
-                        HStack(spacing: 8) {
-                            Pill(text: s.category.rawValue, symbol: s.category.symbol, tint: s.category.tint)
-                            if s.isFulfilled { Pill(text: "Fulfilled", symbol: "checkmark.seal.fill", tint: Palette.primary) }
-                        }
                         Text(s.title).font(.screenTitle).foregroundStyle(Palette.ink)
 
                         VStack(alignment: .leading, spacing: 10) {
@@ -228,10 +244,35 @@ struct WantedDetailView: View {
                             }
                         }
                     }
+
+                let neighbors = store.offers.filter { !$0.isGiven && $0.ownerID != store.meID && $0.category.rawValue == s.category.rawValue }.prefix(3).map { $0 }
+                if mine && !neighbors.isEmpty && !s.isFulfilled {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Offered by neighbors").font(.sectionTitle).foregroundStyle(Palette.ink)
+                        Text("Neighbors who offer exactly what you are seeking.").font(.app(13)).foregroundStyle(Palette.muted)
+                        VStack(spacing: 0) {
+                            ForEach(Array(neighbors.enumerated()), id: \.element.id) { i, o in
+                                if i > 0 { Rectangle().fill(Palette.line).frame(height: 1).padding(.leading, 62) }
+                                NavigationLink(value: OfferRef(id: o.id)) {
+                                    HStack(spacing: 12) {
+                                        AvatarView(user: store.user(o.ownerID), size: 38)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(o.title).font(.app(15, .semibold)).foregroundStyle(Palette.ink).lineLimit(1)
+                                            Text("\(store.user(o.ownerID).firstName) · \(o.distance)").font(.app(12)).foregroundStyle(Palette.muted)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.muted.opacity(0.6))
+                                    }
+                                    .padding(.horizontal, 14).padding(.vertical, 10).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .card()
+                    }
+                }
             }
-            .toolbar {
-                if mine { ToolbarItem(placement: .primaryAction) { Button("Edit") { showEdit = true } } }
-            }
+
             .navigationDestination(isPresented: $showEdit) { CreateWantedView(editingID: s.id) }
         }
     }

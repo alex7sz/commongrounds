@@ -129,6 +129,27 @@ struct PrimaryButton: View {
     }
 }
 
+/// The round green "+" itself.
+struct FABLabel: View {
+    var symbol = "plus"
+    var body: some View {
+        Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(Palette.onPrimary)
+            .frame(width: 58, height: 58).background(Palette.primary, in: Circle())
+            .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
+    }
+}
+
+private struct FABPlacement: ViewModifier {
+    let hidden: Bool
+    func body(content: Content) -> some View {
+        content
+            .padding(.trailing, 18).padding(.bottom, 14)
+            .scaleEffect(hidden ? 0.4 : 1).opacity(hidden ? 0 : 1)
+            .allowsHitTesting(!hidden)
+            .animation(.snappy(duration: 0.22), value: hidden)
+    }
+}
+
 /// The add button on every list screen: a round green "+" in the bottom right corner.
 /// It slides away while the list scrolls (so it never covers a card button) and comes back when the list stops.
 struct FAB: View {
@@ -137,16 +158,21 @@ struct FAB: View {
     var hidden = false
     let action: () -> Void
     var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(Palette.onPrimary)
-                .frame(width: 58, height: 58).background(Palette.primary, in: Circle())
-                .shadow(color: Palette.primary.opacity(0.35), radius: 10, y: 5)
-        }
-        .buttonStyle(.plain).accessibilityLabel(label)
-        .padding(.trailing, 18).padding(.bottom, 14)
-        .scaleEffect(hidden ? 0.4 : 1).opacity(hidden ? 0 : 1)
-        .allowsHitTesting(!hidden)
-        .animation(.snappy(duration: 0.22), value: hidden)
+        Button(action: action) { FABLabel(symbol: symbol) }
+            .buttonStyle(.plain).accessibilityLabel(label)
+            .modifier(FABPlacement(hidden: hidden))
+    }
+}
+
+/// Same button, but it opens a menu (the news feed lists the events you can post about).
+struct FABMenu<Content: View>: View {
+    let label: String
+    var hidden = false
+    @ViewBuilder var content: Content
+    var body: some View {
+        Menu { content } label: { FABLabel() }
+            .accessibilityLabel(label)
+            .modifier(FABPlacement(hidden: hidden))
     }
 }
 
@@ -272,7 +298,7 @@ struct CommunityAvatar: View {
             if let name = community?.imageName {
                 Image(name).resizable().scaledToFill()
             } else {
-                Image(systemName: community?.symbol ?? "house.fill")
+                Image(systemName: community?.symbol ?? "person.3.fill")
                     .font(.system(size: size * 0.4, weight: .semibold)).foregroundStyle(.white)
                     .frame(width: size, height: size)
                     .background((community?.tint ?? Palette.primary).gradient)
@@ -586,15 +612,24 @@ struct DetailScaffold<Hero: View, Content: View>: View {
     @ViewBuilder var hero: Hero
     @ViewBuilder var content: Content
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                hero.frame(height: 220).clipped()
-                VStack(alignment: .leading, spacing: 18) { content }.padding(.horizontal, 16)
+        // The banner runs up under the status bar and the back button floats on it (like the news pages).
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    hero.frame(height: 220 + geo.safeAreaInsets.top).clipped()
+                        .overlay(alignment: .top) {
+                            LinearGradient(colors: [.black.opacity(0.28), .clear], startPoint: .top, endPoint: .bottom)
+                                .frame(height: geo.safeAreaInsets.top + 60)
+                        }
+                    VStack(alignment: .leading, spacing: 18) { content }.padding(.horizontal, 16)
+                }
+                .padding(.bottom, 30)
             }
-            .padding(.bottom, 30)
+            .ignoresSafeArea(edges: .top)
         }
         .background(Palette.cream)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
     }
 }
 
@@ -662,5 +697,38 @@ struct ScopeHeader<Filter: View, Pills: View>: View {
         }
         .padding(.top, 6).padding(.bottom, 12)
         .animation(nil, value: selection)
+    }
+}
+
+/// Detail page without a banner. A slim top row holds the back arrow, badges right next to it and an optional
+/// action on the right; the content starts right below.
+struct TextDetailScaffold<Badges: View, Trailing: View, Content: View>: View {
+    @Environment(\.dismiss) private var dismiss
+    @ViewBuilder var badges: Badges
+    @ViewBuilder var trailing: Trailing
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.left").font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.ink)
+                        .frame(width: 40, height: 40).background(Palette.surface, in: Circle())
+                        .overlay(Circle().stroke(Palette.line, lineWidth: 1))
+                        .shadow(color: .black.opacity(0.06), radius: 4, y: 2)
+                }
+                .buttonStyle(.plain).accessibilityLabel("Back")
+                badges
+                Spacer(minLength: 8)
+                trailing
+            }
+            .padding(.horizontal, 16).padding(.vertical, 6)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) { content }
+                    .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 30)
+            }
+        }
+        .background(Palette.cream)
+        .toolbar(.hidden, for: .navigationBar)
     }
 }

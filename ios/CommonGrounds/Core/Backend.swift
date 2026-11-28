@@ -31,9 +31,8 @@ extension CommunityKind {
     init(api: String) { self = Self.allCases.first { $0.apiValue == api } ?? .neighborhood }
     var symbol: String {
         switch self {
-        case .city: return "building.2.fill"
-        case .neighborhood: return "house.fill"
-        case .interest: return "person.2.fill"
+        // every community uses the same icon: a person
+        case .city, .neighborhood, .interest: return "person.3.fill"
         }
     }
 }
@@ -263,7 +262,7 @@ extension Store {
             kind = .community; subtitle = "Community chat"
             symbol = comm?.symbol ?? "person.3.fill"; tint = comm?.tint ?? Palette.primary
         case (_, "need"):
-            kind = .wanted; subtitle = "Wanted"; symbol = "magnifyingglass"; tint = Palette.plum
+            kind = .wanted; subtitle = "Wanted"; symbol = "hand.raised.fill"; tint = Palette.plum
         case (_, "offer"):
             let category = OfferCategory(api: c.eventType) ?? .other
             kind = .offered; subtitle = "Offered"; symbol = category.symbol; tint = category.gradient.0

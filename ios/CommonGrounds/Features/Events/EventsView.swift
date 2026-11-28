@@ -15,9 +15,10 @@ enum EventWhen: String, CaseIterable, Identifiable {
 }
 
 struct EventFilter: Equatable {
-    var types: Set<EventType> = []
     var when: EventWhen = .any
-    var count: Int { (types.isEmpty ? 0 : 1) + (when == .any ? 0 : 1) }
+    /// A single day picked in the calendar. Replaces the quick ranges above while it is set.
+    var day: Date? = nil
+    var count: Int { (when == .any ? 0 : 1) + (day == nil ? 0 : 1) }
 }
 
 struct EventsView: View {
@@ -25,6 +26,10 @@ struct EventsView: View {
     @State private var filter = EventFilter()
     @State private var sort: EventSort = .soonest
     @State private var showFilter = false
+    @State private var showCalendar = false
+    #if DEBUG
+    @State private var debugEvent: String?
+    #endif
     @State private var query = ""
     @State private var scope = 0   // 0 all, 1 going, 2 organizing
     @State private var showCreate = false
@@ -44,7 +49,7 @@ struct EventsView: View {
         }
         // search, filters and sorting only apply to the "All" list
         if scope == 0, !query.isEmpty { list = list.filter { $0.title.localizedCaseInsensitiveContains(query) || $0.place.localizedCaseInsensitiveContains(query) } }
-        if scope == 0, !filter.types.isEmpty { list = list.filter { filter.types.contains($0.type) } }
+        if scope == 0, let day = filter.day { list = list.filter { cal.isDate($0.date, inSameDayAs: day) } }
         switch scope == 0 ? filter.when : .any {
         case .any: break
         case .today: list = list.filter { cal.isDateInToday($0.date) }
@@ -69,7 +74,7 @@ struct EventsView: View {
                                 if events.isEmpty {
                                     switch scope {
                                     case 1: EmptyState(symbol: "calendar", title: "Not going anywhere yet", message: "Join an event to see it here.")
-                                    case 2: EmptyState(symbol: "megaphone", title: "No events of yours", message: "Tap + to organize something for your neighbors.")
+                                    case 2: EmptyState(symbol: "megaphone", title: "Nothing planned yet", message: "Tap + to organize something for your neighbors.")
                                     default: EmptyState(symbol: "calendar.badge.exclamationmark", title: "No events match",
                                                         message: filter.count > 0 ? "Try removing a filter." : "Be the first to organize something for your neighbors.")
                                     }
@@ -89,32 +94,44 @@ struct EventsView: View {
             }
             .navigationDestination(for: String.self) { EventDetailView(eventID: $0) }
             .navigationDestination(isPresented: $showCreate) { CreateEventView() }
+            #if DEBUG
+            // `-openEvent <id>` / `-openEventFilter YES` (simulator checks)
+            .navigationDestination(item: $debugEvent) { EventDetailView(eventID: $0) }
+            .task {
+                let d = UserDefaults.standard
+                if let id = d.string(forKey: "openEvent") { debugEvent = id }
+                if d.bool(forKey: "openEventFilter") { showCalendar = true; try? await Task.sleep(for: .seconds(1)); showFilter = true }
+            }
+            #endif
         }
     }
 
     private var filtersActive: Bool { filter.count > 0 || sort != .soonest }
 
     private var controls: some View {
-        ScopeHeader(titles: ["All", "I'm going", "My events"], selection: $scope,
+        ScopeHeader(titles: ["All", "I'm going", "I'm planning"], selection: $scope,
                     searchPlaceholder: "Search events", query: $query,
                     filtersActive: filtersActive, onClear: { filter = EventFilter(); sort = .soonest }) {
             Button { showFilter = true } label: { FilterIcon(active: filtersActive) }
                 .buttonStyle(.plain)
-                .popover(isPresented: $showFilter) {
-                    FilterPopover(mineOnly: .constant(false), categories: $filter.types,
-                                  extra: AnyView(eventExtras), extraActive: filter.when != .any || sort != .soonest,
-                                  onClearExtra: { filter.when = .any; sort = .soonest }, categoryTitle: "Type")
-                }
+                .popover(isPresented: $showFilter) { eventFilter }
         } pills: {
             if sort != .soonest { Pill(text: sort.rawValue, symbol: sort.symbol) }
             if filter.when != .any { Pill(text: filter.when.rawValue, symbol: "clock") }
-            ForEach(EventType.allCases.filter { filter.types.contains($0) }) { Pill(text: $0.rawValue, symbol: $0.symbol, tint: $0.gradient.0) }
+            if let day = filter.day { Pill(text: day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)), symbol: "calendar") }
         }
     }
 
-    /// Sort and time chips inside the filter pop-over.
-    private var eventExtras: some View {
-        VStack(alignment: .leading, spacing: 14) {
+    /// Sort, quick time ranges and a calendar for one specific day. Changes apply live.
+    private var eventFilter: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("Filter").font(.sectionTitle).foregroundStyle(Palette.ink)
+                Spacer()
+                Button("Clear") { withAnimation(.snappy) { filter = EventFilter(); sort = .soonest; showCalendar = false } }
+                    .font(.app(13, .semibold)).foregroundStyle(filtersActive ? Palette.primary : Palette.muted.opacity(0.4))
+                    .disabled(!filtersActive)
+            }
             FieldLabel(title: "Sort by") {
                 FlowLayout(spacing: 8) {
                     ForEach(EventSort.allCases) { o in FilterChip(title: o.rawValue, symbol: o.symbol, selected: sort == o) { sort = o } }
@@ -122,10 +139,23 @@ struct EventsView: View {
             }
             FieldLabel(title: "When") {
                 FlowLayout(spacing: 8) {
-                    ForEach(EventWhen.allCases) { w in FilterChip(title: w.rawValue, selected: filter.when == w) { filter.when = w } }
+                    ForEach(EventWhen.allCases) { w in
+                        FilterChip(title: w.rawValue, selected: filter.when == w && filter.day == nil) { filter.when = w; filter.day = nil }
+                    }
+                    FilterChip(title: filter.day.map { $0.formatted(.dateTime.day().month(.abbreviated)) } ?? "Pick a date",
+                               symbol: "calendar", selected: filter.day != nil || showCalendar) {
+                        withAnimation(.snappy) { showCalendar.toggle() }
+                    }
                 }
             }
+            if showCalendar {
+                DatePicker("", selection: Binding(get: { filter.day ?? Date() }, set: { filter.day = $0; filter.when = .any }),
+                           in: Date()..., displayedComponents: .date)
+                    .datePickerStyle(.graphical).labelsHidden().tint(Palette.primary)
+            }
         }
+        .padding(16).frame(width: 330)
+        .presentationCompactAdaptation(.popover)
     }
 }
 
@@ -320,6 +350,25 @@ struct EventDetailView: View {
             attendees(e)
             actions(e)
         }
+        .toolbar {
+            // in the top bar, in line with the back arrow (a real bar item, so it always receives taps)
+            if e.status == .upcoming { ToolbarItem(placement: .topBarTrailing) { joinButton(e) } }
+        }
+    }
+
+    /// Join / Going on the picture, so it is the first thing you see on an event.
+    private func joinButton(_ e: Event) -> some View {
+        let going = e.attendeeIDs.contains(store.meID)
+        return Button { withAnimation(.snappy) { store.toggleAttend(e.id) } } label: {
+            // text only: the top bar turns a Label into just its icon
+            Text(going ? "Going ✓" : "Join")
+                .font(.app(15, .bold))
+                .foregroundStyle(going ? Palette.primary : Palette.onPrimary)
+                .padding(.horizontal, 8)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(going ? Palette.surface : Palette.primary)
+        .buttonBorderShape(.capsule)
     }
 
     private func hero(_ e: Event) -> some View {
@@ -372,9 +421,6 @@ struct EventDetailView: View {
         let organizer = e.organizerID == store.meID
         VStack(spacing: 10) {
             if e.status == .upcoming {
-                PrimaryButton(title: going ? "You're going ✓" : "Join this event", symbol: going ? nil : "hand.thumbsup.fill", filled: !going) {
-                    withAnimation(.snappy) { store.toggleAttend(e.id) }
-                }
                 if going { PrimaryButton(title: "Open group chat", symbol: "bubble.left.and.bubble.right.fill", filled: false) { store.openChat(e.chatID) } }
                 if organizer {
                     PrimaryButton(title: "Mark as completed", symbol: "checkmark.seal.fill", filled: false) {

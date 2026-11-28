@@ -25,6 +25,7 @@ final class Store {
     /// Chat shown as a sheet over the current screen (used by "I can help", so the user stays in context).
     var presentedChatID: String?
     var draftHelpRequestID: String?
+    var draftOfferID: String?
 
     /// "me" in mock mode, the backend user id in live mode.
     var meID = "me"
@@ -286,12 +287,23 @@ final class Store {
     }
     /// Not-yet-saved chat for an "I can help" tap.
     func draftChat(_ id: String) -> Chat? {
+        if let oid = draftOfferID, id == "chat-\(oid)-\(meID)", let o = offers.first(where: { $0.id == oid }) {
+            return Chat(id: id, title: o.title, subtitle: "with \(user(o.ownerID).firstName)", kind: .offered,
+                        communityID: o.communityID, memberIDs: [meID, o.ownerID], messages: [],
+                        symbol: o.category.symbol, tint: o.category.gradient.0, offerID: oid, askerID: meID)
+        }
         guard let sid = draftHelpRequestID, id == "chat-\(sid)-\(meID)", let s = wanted.first(where: { $0.id == sid }) else { return nil }
         return Chat(id: id, title: s.title, subtitle: "with \(user(s.requesterID).firstName)", kind: .wanted,
                     communityID: s.communityID, memberIDs: [meID, s.requesterID], messages: [],
                     symbol: s.category.symbol, tint: s.category.tint, helpID: sid, helperID: meID)
     }
     private func commitDraft(_ id: String) {
+        if let d = draftChat(id), let oid = d.offerID, let i = offers.firstIndex(where: { $0.id == oid }) {
+            chats.insert(d, at: 0)
+            if !offers[i].interestedIDs.contains(meID) { offers[i].interestedIDs.append(meID) }
+            draftOfferID = nil
+            return
+        }
         guard let d = draftChat(id), let sid = d.helpID, let i = wanted.firstIndex(where: { $0.id == sid }) else { return }
         chats.insert(d, at: 0)
         if !wanted[i].helperIDs.contains(meID) { wanted[i].pendingHelperIDs.append(meID) }
@@ -373,22 +385,53 @@ final class Store {
             }
             return
         }
-        offers[i].reservedByID = meID
-        let chatID = "chat-" + id
-        if chat(chatID) == nil {
-            chats.insert(Chat(id: chatID, title: r.title, subtitle: "with \(user(r.ownerID).firstName)", kind: .offered,
-                              communityID: r.communityID, memberIDs: [meID, r.ownerID],
-                              messages: [Message(senderID: meID, text: "Hi \(user(r.ownerID).firstName)! Is the \(r.title.lowercased()) still available? I'd love to pick it up.", date: Date())],
-                              symbol: r.category.symbol, tint: r.category.gradient.0), at: 0)
-        }
-        show("Reserved. Say hi to \(user(r.ownerID).firstName)!")
-        openChat(chatID)
+        askForOffer(id)
     }
-    func createOffer(title: String, details: String, category: OfferCategory, communityID: String) {
+    /// "I'd like this": opens a private chat with the owner. Nothing is saved until the first message is sent.
+    func askForOffer(_ id: String) {
+        guard let i = offers.firstIndex(where: { $0.id == id }), offers[i].ownerID != meID, !offers[i].isGiven else { return }
+        let chatID = "chat-\(id)-\(meID)"
+        if chat(chatID) == nil { draftOfferID = id }
+        presentChat(chatID)
+    }
+    /// The owner taps "Handed over" in the chat with the person who asked: the offer counts as given away.
+    func confirmHandOver(chatID: String) {
+        guard let c = chat(chatID), let oid = c.offerID, let asker = c.askerID,
+              let i = offers.firstIndex(where: { $0.id == oid }), offers[i].ownerID == meID else { return }
+        if isLive { show("Marking offers as given away isn't available on the server yet"); return }
+        offers[i].givenToID = asker
+        offers[i].interestedIDs.removeAll { $0 == asker }
+        updateChat(chatID) { $0.messages.append(Message(senderID: meID, text: "Handed over ✓ Enjoy it!", date: Date())) }
+        show("Marked as given away. Thank you!")
+    }
+    func canConfirmHandOver(chatID: String) -> Bool {
+        guard let c = chat(chatID), let oid = c.offerID, let asker = c.askerID,
+              let o = offers.first(where: { $0.id == oid }) else { return false }
+        return o.ownerID == meID && !o.isGiven && o.interestedIDs.contains(asker)
+    }
+    /// The owner edits their own offer. Interested people and chats stay as they are.
+    func updateOffer(_ id: String, title: String, details: String, category: OfferCategory, communityID: String,
+                     place: String, pickup: String, photo: UIImage?) {
+        if isLive { show("Editing isn't available on the server yet"); return }
+        guard let i = offers.firstIndex(where: { $0.id == id }), offers[i].ownerID == meID else { return }
+        offers[i].title = title
+        offers[i].details = details.isEmpty ? "Free to a good home." : details
+        offers[i].category = category
+        offers[i].communityID = communityID
+        offers[i].place = place.isEmpty ? offers[i].place : place
+        offers[i].pickup = pickup
+        let url = URL.documentsDirectory.appending(path: "offer-\(id).jpg")
+        if let photo, let data = photo.jpegData(compressionQuality: 0.85) { try? data.write(to: url) }
+        else { try? FileManager.default.removeItem(at: url) }
+        show("Offer updated")
+    }
+    func createOffer(title: String, details: String, category: OfferCategory, communityID: String,
+                     place: String = "", pickup: String = "", photo: UIImage? = nil) {
         if isLive {
             // An offer for one person.
-            let body = PostCreateBody(kind: "offer", name: title, description: details.isEmpty ? nil : details,
-                                      type: category.apiValue, capacity: 1)
+            let text = [details, pickup.isEmpty ? "" : "Pick-up: \(pickup)"].filter { !$0.isEmpty }.joined(separator: "\n\n")
+            let body = PostCreateBody(kind: "offer", name: title, description: text.isEmpty ? nil : text,
+                                      place: place.isEmpty ? nil : place, type: category.apiValue, capacity: 1)
             perform("Offer posted") {
                 let _: APIPost = try await $0.request("/communities/\(self.serverID(community: communityID))/events", method: "POST", body: body)
             }
@@ -397,7 +440,10 @@ final class Store {
         let id = "r-" + UUID().uuidString.prefix(6)
         offers.insert(OfferItem(id: id, title: title, details: details.isEmpty ? "Free to a good home." : details,
                                       category: category, ownerID: meID, communityID: communityID,
-                                      place: "Freimann", distance: "0.1 km", postedAgo: "Just now"), at: 0)
+                                      place: place.isEmpty ? "Freimann" : place, distance: "0.1 km", postedAgo: "Just now", pickup: pickup), at: 0)
+        if let photo, let data = photo.jpegData(compressionQuality: 0.85) {
+            try? data.write(to: URL.documentsDirectory.appending(path: "offer-\(id).jpg"))
+        }
         show("Offer posted")
     }
 

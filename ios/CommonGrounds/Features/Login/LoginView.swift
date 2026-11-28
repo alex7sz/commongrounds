@@ -372,7 +372,7 @@ struct OnboardingView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(cities) { c in
-                                CategoryChip(title: c.name, symbol: "building.2.fill", tint: Palette.primary, selected: cityID == c.id) {
+                                CategoryChip(title: c.name, symbol: "person.3.fill", tint: Palette.primary, selected: cityID == c.id) {
                                     cityID = c.id; userCoord = nil
                                 }
                             }

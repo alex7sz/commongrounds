@@ -84,16 +84,8 @@ struct ProfileView: View {
     private var identity: some View {
         VStack(spacing: 8) {
             Text(store.me.name).font(.screenTitle).foregroundStyle(Palette.ink)
-            infoRow("calendar", "Member since March")
         }
         .frame(maxWidth: .infinity)
-    }
-
-    private func infoRow(_ symbol: String, _ text: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol).foregroundStyle(Palette.primary).frame(width: 26)
-            Text(text).font(.app(15)).foregroundStyle(Palette.ink)
-        }
     }
 
     // MARK: Sections
@@ -191,11 +183,11 @@ struct ProfileView: View {
             VStack(spacing: 0) {
                 linkRow("calendar", Palette.primary, "Events I'm going to", eventsJoined, tab: .events)
                 divider
-                linkRow("megaphone.fill", Palette.sky, "My events", organized, tab: .events)
+                linkRow("megaphone.fill", Palette.sky, "Events I'm planning", organized, tab: .events)
                 divider
                 linkRow("newspaper.fill", Palette.moss, "My posts", posts, tab: .feed)
                 divider
-                linkRow("magnifyingglass", Palette.plum, "My requests", requests, tab: .wanted)
+                linkRow("hand.raised.fill", Palette.plum, "I'm seeking", requests, tab: .wanted)
                 divider
                 linkRow("gift.fill", Palette.terracotta, "My offers", offered, tab: .offers)
             }

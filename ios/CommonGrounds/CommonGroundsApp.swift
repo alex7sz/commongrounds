@@ -60,13 +60,13 @@ struct RootView: View {
                 .allowsHitTesting(false)
             }
         }
-        .sheet(isPresented: Binding(get: { store.presentedChatID != nil }, set: { if !$0 { store.presentedChatID = nil; store.draftHelpRequestID = nil } })) {
+        .sheet(isPresented: Binding(get: { store.presentedChatID != nil }, set: { if !$0 { store.presentedChatID = nil; store.draftHelpRequestID = nil; store.draftOfferID = nil } })) {
             if let id = store.presentedChatID {
                 NavigationStack {
                     ChatView(chatID: id)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                Button { store.presentedChatID = nil; store.draftHelpRequestID = nil } label: { Image(systemName: "xmark").fontWeight(.semibold) }
+                                Button { store.presentedChatID = nil; store.draftHelpRequestID = nil; store.draftOfferID = nil } label: { Image(systemName: "xmark").fontWeight(.semibold) }
                             }
                         }
                 }
@@ -122,7 +122,7 @@ struct AppTabBar: View {
     private let items: [(AppTab, String, String)] = [
         (.feed, "Feed", "house.fill"),
         (.events, "Events", "calendar"),
-        (.wanted, "Wanted", "magnifyingglass"),
+        (.wanted, "Wanted", "hand.raised.fill"),
         (.offers, "Offered", "gift.fill"),
         (.messages, "Chats", "bubble.left.and.bubble.right.fill"),
     ]

@@ -103,6 +103,15 @@ struct ChatView: View {
                     .padding(.horizontal, 14).padding(.vertical, 10).background(Palette.surface)
                     .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
                 }
+                if store.canConfirmHandOver(chatID: chatID) {
+                    VStack(spacing: 8) {
+                        Text("\(store.user(c.askerID ?? "").firstName) asked for this. Did you hand it over?")
+                            .font(.app(13)).foregroundStyle(Palette.muted)
+                        PrimaryButton(title: "Handed over", symbol: "gift.fill") { withAnimation(.snappy) { store.confirmHandOver(chatID: chatID) } }
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 10).background(Palette.surface)
+                    .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
+                }
                 if !store.typingUserIDs.isEmpty {
                     Text("Someone is typing…").font(.app(12, .semibold)).foregroundStyle(Palette.muted)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.bottom, 4)

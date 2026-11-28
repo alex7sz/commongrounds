@@ -3,23 +3,48 @@ import SwiftUI
 struct NewsfeedView: View {
     @Environment(Store.self) private var store
     @State private var path: [String] = []
+    @State private var scrolling = false
+    @State private var posting: Event?
+
+    /// Your finished events that are not in the feed yet.
+    private var postable: [Event] {
+        store.events.filter { $0.organizerID == store.meID && $0.status == .completed && !$0.posted }
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
             ScreenFrame {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 18) {
-                        SectionTitle(title: "News from \(store.scopeTitle)")
-                        if store.feedPosts.isEmpty {
-                            EmptyState(symbol: "camera.macro", title: "Nothing posted yet",
-                                       message: "Once an event is completed and posted, photos and impact show up here.")
+                ZStack(alignment: .bottomTrailing) {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 18) {
+                            if store.feedPosts.isEmpty {
+                                EmptyState(symbol: "camera.macro", title: "Nothing posted yet",
+                                           message: "Once an event is completed and posted, photos and impact show up here.")
+                            }
+                            ForEach(store.feedPosts) { e in
+                                PostCard(eventID: e.id) { path.append(e.id) }
+                            }
                         }
-                        ForEach(store.feedPosts) { PostCard(eventID: $0.id) }
+                        .padding(.top, 14).padding(.bottom, 80)
+                        .trackScrollOffset()
                     }
-                    .padding(.vertical, 14)
+                    FABMenu(label: "Post news", hidden: scrolling) {
+                        if postable.isEmpty {
+                            Text("No finished events to post yet")
+                            Button("Go to my events", systemImage: "calendar") { store.tab = .events }
+                        } else {
+                            Section("Post news about") {
+                                ForEach(postable) { e in
+                                    Button(e.title, systemImage: e.type.symbol) { posting = e }
+                                }
+                            }
+                        }
+                    }
                 }
+                .onScrollActivity($scrolling)
             }
             .navigationDestination(for: String.self) { EventDetailView(eventID: $0) }
+            .sheet(item: $posting) { PostEventSheet(event: $0) }
         }
     }
 }
@@ -27,6 +52,8 @@ struct NewsfeedView: View {
 struct PostCard: View {
     @Environment(Store.self) private var store
     let eventID: String
+    /// Opens the detail page. A tap anywhere on the card does this; only the reaction buttons react on their own.
+    let onOpen: () -> Void
     @State private var page = 0
 
     var body: some View {
@@ -37,9 +64,12 @@ struct PostCard: View {
                 ReactionBar(eventID: e.id)
                 if !e.caption.isEmpty {
                     Text(e.caption).font(.app(15)).foregroundStyle(Palette.ink.opacity(0.85)).lineSpacing(2).lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .padding(12)
+            .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .onTapGesture(perform: onOpen)
             .card()
             .padding(.horizontal, 16)
         }
@@ -47,7 +77,7 @@ struct PostCard: View {
 
     private func header(_ e: Event) -> some View {
         let c = store.community(e.communityID)
-        return NavigationLink(value: e.id) {
+        return Group {
             VStack(alignment: .leading, spacing: 4) {
                 Text(e.title)
                     .font(.app(22, .bold)).tracking(-0.4).foregroundStyle(Palette.ink)
@@ -60,7 +90,6 @@ struct PostCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
     }
 
     private func gallery(_ e: Event) -> some View {
@@ -69,24 +98,12 @@ struct PostCard: View {
             .overlay {
                 TabView(selection: $page) {
                     ForEach(Array(e.photos.enumerated()), id: \.element.id) { i, p in
-                        PhotoTileView(tile: p).tag(i)
+                        PhotoTileView(tile: p).contentShape(Rectangle()).onTapGesture(perform: onOpen).tag(i)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .automatic))
             }
-            .overlay(alignment: .topLeading) {
-                if !e.impact.isEmpty {
-                    HStack(spacing: 6) {
-                        Image(systemName: "leaf.fill").font(.system(size: 11, weight: .bold))
-                        Text(e.impact).font(.app(13, .semibold)).lineLimit(1)
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 11).padding(.vertical, 7)
-                    .background(.black.opacity(0.55), in: Capsule())
-                    .padding(10)
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.compact, style: .continuous))
     }
 }
 
