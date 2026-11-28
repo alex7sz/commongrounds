@@ -228,7 +228,7 @@ extension Store {
 
     private func resource(from p: APIPost, communityID: String) -> ResourceItem {
         ResourceItem(id: p.id, title: p.name, details: p.description ?? "",
-                     category: ResourceCategory(api: p.type) ?? .household, ownerID: p.organizerId ?? "",
+                     category: ResourceCategory(api: p.type) ?? .other, ownerID: p.organizerId ?? "",
                      communityID: communityID, place: p.place ?? community(communityID)?.name ?? "",
                      distance: p.distanceKm.map { String(format: "%.1f km", $0) } ?? "nearby",
                      reservedByID: helpers(p).first, postedAgo: p.createdAt.ago)
@@ -249,7 +249,7 @@ extension Store {
         case (_, "need"):
             kind = .skill; subtitle = "Wanted"; symbol = "magnifyingglass"; tint = Palette.plum
         case (_, "offer"):
-            let category = ResourceCategory(api: c.eventType) ?? .household
+            let category = ResourceCategory(api: c.eventType) ?? .other
             kind = .resource; subtitle = "Offered"; symbol = category.symbol; tint = category.gradient.0
         default:
             let type = EventType(api: c.eventType) ?? .social

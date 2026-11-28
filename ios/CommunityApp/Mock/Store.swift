@@ -252,7 +252,7 @@ final class Store {
     func offerHelp(_ id: String) {
         if isLive { liveToggleHelp(id); return }
         guard let i = skills.firstIndex(where: { $0.id == id }) else { return }
-        guard skills[i].requesterID != meID else { return }
+        guard skills[i].requesterID != meID, !skills[i].isFulfilled || chat("chat-\(id)-\(meID)") != nil else { return }
         let chatID = "chat-\(id)-\(meID)"
         // Nothing is saved yet: the chat only becomes real once the first message is sent.
         if chat(chatID) == nil { draftHelpSkillID = id }
@@ -285,11 +285,12 @@ final class Store {
               let s = skills.first(where: { $0.id == sid }) else { return false }
         return s.requesterID == meID && s.pendingHelperIDs.contains(helper)
     }
-    func createSkill(title: String, details: String, category: SkillCategory, communityID: String, when: String, place: String = "", organization: String? = nil) {
+    func createSkill(title: String, details: String, category: SkillCategory, communityID: String, when: String, place: String = "", organization: String? = nil, needed: Int = 1, emojis: [String]? = nil) {
         if isLive {
             // A need. The free-text "when"/"place" have no columns yet, so they go into the description.
-            let text = [details, when.isEmpty ? "" : "When: \(when)", place.isEmpty ? "" : "Where: \(place)"].filter { !$0.isEmpty }.joined(separator: "\n\n")
-            let body = PostCreateBody(kind: "need", name: title, description: text.isEmpty ? nil : text, type: category.apiValue)
+            let text = [details, when.isEmpty ? "" : "When: \(when)", organization.map { "Organization: \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
+            let body = PostCreateBody(kind: "need", name: title, description: text.isEmpty ? nil : text, place: place.isEmpty ? nil : place,
+                                      type: category.apiValue, capacity: needed)
             perform("Request posted") {
                 let _: APIPost = try await $0.request("/communities/\(self.serverID(community: communityID))/events", method: "POST", body: body)
             }
@@ -299,9 +300,33 @@ final class Store {
         let chatID = "chat-" + id
         skills.insert(SkillRequest(id: id, title: title, details: details.isEmpty ? "Every donation helps!" : details, category: category,
                                    requesterID: meID, communityID: communityID, when: when.isEmpty ? "Flexible" : when,
-                                   helperIDs: [], needed: 1, chatID: chatID,
+                                   helperIDs: [], needed: needed, chatID: chatID, emojis: emojis,
                                    organization: organization, place: place), at: 0)
         show("Your request is live")
+    }
+
+    /// The requester edits their own request. Helpers and chats stay as they are.
+    func updateSkill(_ id: String, title: String, details: String, category: SkillCategory, communityID: String,
+                     when: String, place: String, organization: String?, needed: Int, emojis: [String]? = nil) {
+        if isLive { show("Editing isn't available on the server yet"); return }
+        guard let i = skills.firstIndex(where: { $0.id == id }), skills[i].requesterID == meID else { return }
+        skills[i].title = title
+        skills[i].details = details.isEmpty ? "Every donation helps!" : details
+        skills[i].category = category
+        skills[i].communityID = communityID
+        skills[i].when = when.isEmpty ? "Flexible" : when
+        skills[i].place = place
+        skills[i].organization = organization
+        skills[i].needed = needed
+        skills[i].emojis = emojis
+        show("Request updated")
+    }
+
+    func markFulfilled(_ id: String) {
+        if isLive { show("Closing requests isn't available on the server yet"); return }
+        guard let i = skills.firstIndex(where: { $0.id == id }), skills[i].requesterID == meID else { return }
+        skills[i].closed = true
+        show("Marked as fulfilled. Thank you!")
     }
 
     // MARK: Resources
