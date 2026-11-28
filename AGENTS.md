@@ -19,7 +19,7 @@ Postgres/PostGIS, deployed on Google Cloud (Cloud Run + Cloud SQL).
 | Backend tests only | `cd backend && uv run pytest` |
 | End-to-end smoke test (API) | `uv run --project backend python scripts/smoke.py` |
 | App in the simulator, logged in | build, then `xcrun simctl launch booted com.szuminska.commonground -devLogin <name>` |
-| Deploy to GCP | `scripts/deploy.sh` (clean tree; migrates, then deploys) |
+| Deploy to GCP | merge to `main`: GitHub Actions tests, then runs `scripts/deploy.sh` (migrates, then deploys) |
 
 ## Rules
 - **Schema changes:** a new Flyway file `db/migrations/V<n+1>__<name>.sql`, never edit an applied one.

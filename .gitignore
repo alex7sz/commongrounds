@@ -8,6 +8,8 @@ secrets/
 *.p12
 *.pem
 *.mobileprovision
+# Short-lived GCP credentials google-github-actions/auth writes into the CI checkout
+gha-creds-*.json
 
 # Python
 backend/media/

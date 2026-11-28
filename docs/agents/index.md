@@ -13,6 +13,10 @@ Views ──> Store ──> APIClient ──HTTPS/JSON──> routers ──raw 
 - Cloud: Cloud Run service `api` (europe-west1, project `hackatum-2026`), Cloud SQL `app-db`,
   Artifact Registry `backend`, Cloud Run Job `migrate`, secrets `DATABASE_URL`, `JWT_SECRET`, optional `APNS_KEY`/`APNS_KEY_ID`/`APNS_TEAM_ID` (push),
   `DB_PASSWORD` in Secret Manager. URL: https://api-267959416894.europe-west1.run.app
+- Deploys: `.github/workflows/deploy.yml` runs the tests + smoke test on every PR and push, and
+  `scripts/deploy.sh` on every push to `main` (service account `github-deploy`, Workload Identity pool
+  `github`, trusted only for `alex7sz/juliashackatumproject` on `refs/heads/main`). A manual run from a laptop
+  still works for the project owner.
 - Photos: Cloud Storage bucket `hackatum-2026-photos` (public read by URL, no listing); service env
   `PHOTO_STORAGE=gcs`, `PHOTO_BUCKET=hackatum-2026-photos`.
 - Local: `docker-compose.yml` runs db + flyway + backend on :8000 with `DEV_LOGIN=1`.
@@ -62,7 +66,7 @@ The views were built against mock types; `Store` keeps those types and fills the
 
 ## Workflows
 - Change the schema: see the rules in `AGENTS.md`, then `docker compose run --rm flyway` locally,
-  `scripts/check.sh`. The cloud gets it with the next `scripts/deploy.sh`.
+  `scripts/check.sh`. The cloud gets it when the change is merged to `main` (CI runs `scripts/deploy.sh`).
 - Try the app as a user: `docker compose up -d --build`, load the seed, join communities (in the app
   or `POST /communities/{id}/join`), launch the simulator build with `-devLogin <name>`.
 - Screenshot the simulator: `xcrun simctl io booted screenshot out.png`.

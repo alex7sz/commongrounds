@@ -1,0 +1,55 @@
+# Every push to main: backend tests and the smoke test against a fresh local stack, then scripts/deploy.sh
+# to GCP. GitHub logs in to GCP through Workload Identity Federation (no key file); only pushes to main of
+# this repo may use the "github-deploy" service account. Pull requests run the tests only.
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.10"
+      - name: Start the local stack (db, migrations, backend)
+        run: |
+          docker compose up -d --build
+          curl -fsS --retry 60 --retry-delay 2 --retry-all-errors http://localhost:8000/health
+      - name: Backend tests
+        run: cd backend && uv run pytest -q -p no:warnings
+      - name: Smoke test
+        run: uv run --project backend python scripts/smoke.py
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # One deploy at a time; a newer push waits for the running one instead of cancelling it mid-migration.
+    concurrency:
+      group: deploy-gcp
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/267959416894/locations/global/workloadIdentityPools/github/providers/github
+          service_account: github-deploy@hackatum-2026.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: gcloud auth configure-docker europe-west1-docker.pkg.dev --quiet
+      - run: scripts/deploy.sh
