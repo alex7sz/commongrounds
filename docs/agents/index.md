@@ -15,7 +15,7 @@ Views ──> Store ──> APIClient ──HTTPS/JSON──> routers ──raw 
   `DB_PASSWORD` in Secret Manager. URL: https://api-267959416894.europe-west1.run.app
 - Deploys: `.github/workflows/deploy.yml` runs the tests + smoke test on every PR and push, and
   `scripts/deploy.sh` on every push to `main` (service account `github-deploy`, Workload Identity pool
-  `github`, trusted only for `alex7sz/juliashackatumproject` on `refs/heads/main`). A manual run from a laptop
+  `github`, trusted only for `alex7sz/commongrounds` on `refs/heads/main`). A manual run from a laptop
   still works for the project owner.
 - Photos: Cloud Storage bucket `hackatum-2026-photos` (public read by URL, no listing); service env
   `PHOTO_STORAGE=gcs`, `PHOTO_BUCKET=hackatum-2026-photos`.
