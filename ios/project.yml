@@ -22,6 +22,14 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.szuminska.commonground
         # iPhone only. Supporting iPad would require all interface orientations (App Store validation).
         TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+      configs:
+        # XcodeGen defaults to "iPhone Developer" for every config, which makes TestFlight archives fail with
+        # error 90035 (invalid signature). Release must be signed with a distribution certificate.
+        Debug:
+          CODE_SIGN_IDENTITY: "Apple Development"
+        Release:
+          CODE_SIGN_IDENTITY: "Apple Distribution"
     info:
       path: CommunityApp/Info.plist
       properties:
