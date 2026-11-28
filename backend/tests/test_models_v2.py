@@ -47,13 +47,62 @@ def test_models_roundtrip(db):
     assert db.get(Community, community_id) is not None
 
 
+EXPECTED_TABLES = {
+    "users", "communities", "memberships", "events", "event_participants", "news",
+    "chats", "messages", "photos", "impact_tags", "event_impact_tags", "community_impact_tags",
+}
+
+# PostGIS geography columns are deliberately unmapped; routers use raw SQL for them.
+INTENTIONALLY_UNMAPPED = {("communities", "location"), ("events", "location")}
+
+
 def test_orm_models_match_database_columns(db):
-    rows = db.execute(text("SELECT table_name, column_name FROM information_schema.columns")).all()
-    actual: dict[str, set[str]] = {}
-    for table, column in rows:
-        actual.setdefault(table, set()).add(column)
-    assert Base.metadata.tables
+    # import every model module explicitly so no table depends on import side effects
+    import app.modules.chat.models  # noqa: F401
+    import app.modules.communities.models  # noqa: F401
+    import app.modules.events.models  # noqa: F401
+    import app.modules.impact.models  # noqa: F401
+    import app.modules.news.models  # noqa: F401
+    import app.modules.photos.models  # noqa: F401
+    import app.modules.users.models  # noqa: F401
+
+    assert set(Base.metadata.tables) == EXPECTED_TABLES
+
+    db_columns: dict[str, dict[str, bool]] = {}
+    for table, column, nullable in db.execute(
+        text(
+            "SELECT table_name, column_name, is_nullable = 'YES' FROM information_schema.columns "
+            "WHERE table_schema = current_schema()"
+        )
+    ):
+        db_columns.setdefault(table, {})[column] = nullable
+
+    rules = {
+        (t, c): rule
+        for t, c, rule in db.execute(
+            text(
+                """
+                SELECT kcu.table_name, kcu.column_name, rc.delete_rule
+                FROM information_schema.referential_constraints rc
+                JOIN information_schema.key_column_usage kcu
+                  ON kcu.constraint_name = rc.constraint_name
+                 AND kcu.constraint_schema = rc.constraint_schema
+                WHERE kcu.table_schema = current_schema()
+                """
+            )
+        )
+    }
+
     for name, table in Base.metadata.tables.items():
-        assert name in actual, f"table {name} missing in database"
-        missing = {c.name for c in table.columns} - actual[name]
-        assert not missing, f"{name}: ORM columns not in database: {missing}"
+        actual = {
+            c: n for c, n in db_columns.get(name, {}).items() if (name, c) not in INTENTIONALLY_UNMAPPED
+        }
+        assert {c.name for c in table.columns} == set(actual), f"{name}: column sets differ"
+        for column in table.columns:
+            assert column.nullable == actual[column.name], f"{name}.{column.name}: nullable differs"
+            for fk in column.foreign_keys:
+                expected = (fk.ondelete or "NO ACTION").upper()
+                assert rules.get((name, column.name)) == expected, (
+                    f"{name}.{column.name}: ON DELETE {expected} in ORM, "
+                    f"{rules.get((name, column.name))} in database"
+                )
