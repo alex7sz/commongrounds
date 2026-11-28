@@ -36,6 +36,17 @@ uv run pytest
 DATABASE_URL=postgresql+psycopg://app:app@localhost:<DB_PORT>/app uv run pytest
 ```
 
+## Dev seed data
+
+`db/seed/dev.sql` fills a development database with demo users, communities, posts, tags and news
+so the app is not empty. It is for development only (never a migration, never run it in
+production). It is idempotent: fixed UUIDs and `ON CONFLICT DO NOTHING`, and it never changes or
+deletes existing rows. The seed users cannot log in.
+
+```bash
+docker compose exec -T db psql -U app -v ON_ERROR_STOP=1 < db/seed/dev.sql
+```
+
 ## Configuration
 
 - The compose DB credentials (`app` / `app` / `app`) are fixed dev values in `docker-compose.yml`.
@@ -78,4 +89,5 @@ so use a free HTTPS tunnel:
 - `ios/` SwiftUI app (`project.yml` is the XcodeGen spec)
 - `backend/` FastAPI service
 - `db/migrations/` Flyway SQL migrations (`V<n>__<name>.sql`)
+- `db/seed/` development-only seed data
 - `docs/` design specs and plans
