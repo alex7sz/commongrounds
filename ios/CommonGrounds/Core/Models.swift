@@ -91,6 +91,17 @@ struct APIPost: Decodable {
     let impacts: [APIImpact]
     let reactions: [String: Int]
     let myReactions: [String]
+    let photos: [APIPhoto]
+}
+
+/// An uploaded photo of a post. `url` is public and never changes (docs/agents/decisions.md, photos).
+struct APIPhoto: Decodable {
+    let id: String
+    let url: URL
+    let uploadedBy: String?
+    let width: Int?
+    let height: Int?
+    let position: Int
 }
 
 struct APIMessage: Decodable {

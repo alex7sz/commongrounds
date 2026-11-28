@@ -13,6 +13,8 @@ Views ──> Store ──> APIClient ──HTTPS/JSON──> routers ──raw 
 - Cloud: Cloud Run service `api` (europe-west1, project `hackatum-2026`), Cloud SQL `app-db`,
   Artifact Registry `backend`, Cloud Run Job `migrate`, secrets `DATABASE_URL`, `JWT_SECRET`, optional `APNS_KEY`/`APNS_KEY_ID`/`APNS_TEAM_ID` (push),
   `DB_PASSWORD` in Secret Manager. URL: https://api-267959416894.europe-west1.run.app
+- Photos: Cloud Storage bucket `hackatum-2026-photos` (public read by URL, no listing); service env
+  `PHOTO_STORAGE=gcs`, `PHOTO_BUCKET=hackatum-2026-photos`.
 - Local: `docker-compose.yml` runs db + flyway + backend on :8000 with `DEV_LOGIN=1`.
 
 ## Where things live
@@ -37,7 +39,8 @@ Views ──> Store ──> APIClient ──HTTPS/JSON──> routers ──raw 
 | iOS UI domain types | `ios/CommonGrounds/Domain/DomainModels.swift` |
 | iOS auth (Keychain token, Apple and dev login) | `ios/CommonGrounds/Core/AuthStore.swift` |
 | Backend URL for the app | `ios/Config/Base.xcconfig` (`Local.xcconfig` overrides, git-ignored) |
-| Mock data, hard-coded outlines, photos | `ios/CommonGrounds/Mock/`, `Assets.xcassets` |
+| Mock data, hard-coded outlines, bundled photos | `ios/CommonGrounds/Mock/`, `Assets.xcassets` |
+| Photo storage (local folder or GCS bucket), uploads | `backend/app/core/storage.py`, `modules/photos/`; iOS `Core/Backend.swift` (`uploadJPEG`, `uploadPhotos`) |
 
 ## How the app maps to the backend
 The views were built against mock types; `Store` keeps those types and fills them from the API.
@@ -65,7 +68,8 @@ The views were built against mock types; `Store` keeps those types and fills the
 - Screenshot the simulator: `xcrun simctl io booted screenshot out.png`.
 
 ## Known gaps (as of 2026-11-28)
-- Photo uploads: `photos` table exists, no storage/endpoint; the app shows bundled photos per type.
+- Photos: no profile photos on the backend yet (on the phone only); no deleting/reordering photos in the app
+  (the API has DELETE); editing an offer in live mode is not supported.
 - No device location yet; no map pin when creating things.
 - Needs/offers: participants are accepted immediately (the `pending` status exists but is unused).
 - No push notifications, no WebSockets (polling), no moderation, no account deletion endpoint.

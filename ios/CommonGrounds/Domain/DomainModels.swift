@@ -94,6 +94,10 @@ struct PhotoTile: Identifiable, Hashable {
     var symbol: String
     var gradientIndex: Int
     var imageName: String? = nil
+    /// An uploaded photo (live mode).
+    var url: URL? = nil
+    /// A photo picked on this phone (mock mode).
+    var uiImage: UIImage? = nil
     var c1: Color { Palette.gradients[gradientIndex % Palette.gradients.count].0 }
     var c2: Color { Palette.gradients[gradientIndex % Palette.gradients.count].1 }
 }
@@ -250,9 +254,10 @@ struct OfferItem: Identifiable, Hashable {
     var pickup: String = ""              // free text: when it can be picked up
     var interestedIDs: [String] = []     // people who wrote to the owner, chat is open
     var givenToID: String? = nil         // set when the owner confirms "Handed over"
+    var photos: [PhotoTile] = []         // uploaded photos, in order (live mode)
     var imageName: String? { UIImage(named: "res-" + id) != nil ? "res-" + id : nil }
     var isGiven: Bool { givenToID != nil }
-    /// Photo the owner added when posting (stored on the device).
+    /// Photo the owner added when posting in mock mode (stored on the device).
     var userPhoto: UIImage? { UIImage(contentsOfFile: URL.documentsDirectory.appending(path: "offer-\(id).jpg").path) }
 }
 

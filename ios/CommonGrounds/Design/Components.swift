@@ -48,10 +48,31 @@ struct FilledImage: View {
     }
 }
 
+/// A photo from a URL that fills its frame; shows `placeholder` while loading or if it fails.
+struct RemoteImage<Placeholder: View>: View {
+    let url: URL
+    var fit = false
+    @ViewBuilder var placeholder: () -> Placeholder
+    var body: some View {
+        AsyncImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
+            if let image = phase.image {
+                if fit { image.resizable().scaledToFit() }
+                else { Color.clear.overlay(image.resizable().scaledToFill()).clipped() }
+            } else {
+                placeholder()
+            }
+        }
+    }
+}
+
 struct PhotoTileView: View {
     let tile: PhotoTile
     var body: some View {
-        if let name = tile.imageName {
+        if let url = tile.url {
+            RemoteImage(url: url) { placeholder }
+        } else if let image = tile.uiImage {
+            Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).clipped()
+        } else if let name = tile.imageName {
             FilledImage(name: name)
         } else { placeholder }
     }

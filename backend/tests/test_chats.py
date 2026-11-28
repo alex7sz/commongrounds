@@ -30,7 +30,7 @@ def test_community_chat_is_for_members(client, db, ada, bob, community):
     chat_id = community["chat_id"]
     assert chat_id in _chats(client, bob[1])
     chat = _chats(client, bob[1])[chat_id]
-    assert chat["kind"] == "community" and chat["title"] == "Freimann"
+    assert chat["kind"] == "community" and chat["title"] == community["name"]
     assert {m["name"] for m in chat["members"]} == {"Ada", "Bob"}
 
     outsider, outsider_h = make_user(db, "Out")

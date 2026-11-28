@@ -3,13 +3,28 @@
 Newest first. Each entry: what was decided, by whom (team = product owner's call, agent = agent's call
 that the team can override), and why. When a decision is reversed, edit or delete its entry.
 
+## 2026-11-28: photo uploads
+Team: photos are served from a **public-read Cloud Storage bucket with random keys** (option A): stable URLs
+the app can cache, no URL signing. Anyone with a photo's link can see it; links only reach members through the
+API. Switch to a private bucket with signed URLs (option B) before a real launch: only the URL building in
+`app/core/storage.py` changes. Offers can have several photos (carousel), like events. Profile photos come later.
+
+Agent:
+- Uploads go through the backend (`POST /events/{id}/photos`, multipart), not straight to the bucket: one
+  place for permissions and the DB row. Events/needs: accepted participants upload; offers: only the owner.
+  Uploader or organizer deletes. Max 5 MB, JPEG/PNG/HEIC by magic bytes, 20 photos per post.
+- The app shrinks to max 1600 px and re-encodes to JPEG before uploading, which also drops GPS metadata.
+- The bucket grants `allUsers` `storage.legacyObjectReader` (objects.get only), so it cannot be listed.
+- Local development stores files in the compose `media` volume, served at `/media` (`PHOTO_STORAGE=local`).
+- Seeded demo events without uploads still show the bundled photos of their type; real posts show only uploads.
+
 ## 2026-11-28: email and charity accounts
 Team: email/password accounts are independent from Apple accounts; users do not link the two login methods.
 Charities use the same app and login sheet, with a separate charity signup option. Charity profiles require an
 official website and external donation URL, start as `pending`, and receive the verified badge only after review.
 For local testing only, the `CHARITY_DEMO_CODE` works when `DEV_LOGIN=1`; it must never be configured in cloud.
 
-Charities need no admin. The badge (shown as "Verified website", never as an endorsement) is granted automatically only when ALL hold: the contact email is confirmed and is on the charity's website domain (free-mail never counts), and the website serves the charity's `proof_token` at `/.well-known/common-ground.txt` (`POST /me/charity/check-website`; HTTPS, public IPs only, no redirects). Registration rejects donation links off the website's domain unless on a known platform (PayPal, Betterplace, GoFundMe...), duplicate or look-alike names/hosts (V9 unique indexes + `charity_trust.looks_like`). Three distinct user reports (`POST /charities/{id}/report`) set the status to `suspended`, which hides the badge. Sensitive endpoints are rate limited per IP (in memory, single process). The `X-Admin-Token` endpoints stay as an optional manual override. Not built: registry lookup, domain-age check, a report button in the UI (charities are not shown to other users yet), a waiting period for new charities (they cannot post yet).
+Charities need no admin. The badge (shown as "Verified website", never as an endorsement) is granted automatically only when ALL hold: the contact email is confirmed and is on the charity's website domain (free-mail never counts), and the website serves the charity's `proof_token` at `/.well-known/common-ground.txt` (`POST /me/charity/check-website`; HTTPS, public IPs only, no redirects). Registration rejects donation links off the website's domain unless on a known platform (PayPal, Betterplace, GoFundMe...), duplicate or look-alike names/hosts (V10 unique indexes + `charity_trust.looks_like`). Three distinct user reports (`POST /charities/{id}/report`) set the status to `suspended`, which hides the badge. Sensitive endpoints are rate limited per IP (in memory, single process). The `X-Admin-Token` endpoints stay as an optional manual override. Not built: registry lookup, domain-age check, a report button in the UI (charities are not shown to other users yet), a waiting period for new charities (they cannot post yet).
 The first directory scope is Munich, with a data model that can expand across Germany. External website scraping or
 arbitrary API imports are deferred in favor of curated profiles and external links.
 

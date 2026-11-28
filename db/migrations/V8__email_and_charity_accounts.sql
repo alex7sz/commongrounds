@@ -1,4 +1,4 @@
--- V7: independent email accounts and verified charity profiles.
+-- V8: independent email accounts and verified charity profiles.
 
 ALTER TABLE users
     ALTER COLUMN apple_sub DROP NOT NULL,

@@ -1,4 +1,4 @@
--- V9: anti-scam checks for charities: ownership proof, uniqueness, community reports.
+-- V10: anti-scam checks for charities: ownership proof, uniqueness, community reports.
 
 ALTER TABLE charities
     ADD COLUMN website_host text,

@@ -16,6 +16,7 @@ from app.modules.events.schemas import (
     Kind,
     Reaction,
 )
+from app.modules.photos.router import photo_out
 from app.modules.users.models import User
 
 router = APIRouter()
@@ -47,7 +48,13 @@ _COLUMNS = """
        FROM (SELECT reaction, count(*) AS n FROM event_reactions
               WHERE event_id = e.id GROUP BY reaction) r) AS reactions,
     ARRAY(SELECT reaction FROM event_reactions
-           WHERE event_id = e.id AND user_id = :me ORDER BY reaction) AS my_reactions
+           WHERE event_id = e.id AND user_id = :me ORDER BY reaction) AS my_reactions,
+    (SELECT coalesce(json_agg(json_build_object('id', ph.id, 'storage_key', ph.storage_key,
+                                                'uploaded_by', ph.uploaded_by, 'width', ph.width,
+                                                'height', ph.height, 'position', ph.position,
+                                                'created_at', ph.created_at)
+                              ORDER BY ph.position, ph.created_at), '[]')
+       FROM photos ph WHERE ph.event_id = e.id) AS photos
 """
 
 
@@ -65,7 +72,7 @@ def select_events(
         text(f"SELECT {_COLUMNS} FROM events e WHERE {where} ORDER BY {order}"),
         {**params, "me": me, "lat": lat, "lon": lon},
     ).mappings()
-    return [dict(r) for r in rows]
+    return [{**r, "photos": [photo_out(ph) for ph in r["photos"]]} for r in rows]
 
 
 def _community_exists(session: Session, community_id: uuid.UUID) -> bool:

@@ -46,6 +46,8 @@ JSON is snake_case; ids are UUIDs; times are ISO 8601 with time zone. Errors: `{
 | `GET /chats/{id}/messages?since=` | Oldest first, latest 200; poll with `since` = newest `created_at` |
 | `POST /chats/{id}/messages` `{text}` | 201 message; also marks the chat read for me; pushes an APNs alert to the other members' registered devices when APNs is configured |
 | `POST /chats/{id}/read` | 204; unread = messages from others after this |
+| `POST /events/{id}/photos` (multipart `file`, optional `width`, `height`) | 201 `{id, url, uploaded_by, width, height, position, created_at}`; participants (offers: owner) |
+| `DELETE /photos/{id}` | 204; uploader or organizer |
 | `WS /chats/{id}/socket?token=` | Live chat stream; sends `message` and ephemeral `typing` events. Reconnect clients and use HTTP history to recover missed messages. |
 | `POST /notifications/device-token` `{token, platform: "ios"}` | Register an APNs device token for chat pushes (204); moves the token away from any other user |
 | `DELETE /notifications/device-token` `{token, platform: "ios"}` | Remove an APNs device token (204) |
@@ -53,7 +55,7 @@ JSON is snake_case; ids are UUIDs; times are ISO 8601 with time zone. Errors: `{
 Post response (`EventOut`, also used by `/news`): `id, community_id, kind, name, description, starts_at,
 place, lat, lon, type, status, capacity, created_at, organizer_id, participants[{id,name,role,status}],
 participant_count, chat_id, distance_km, posted_at, caption, story, impacts[{slug,name,unit,amount}],
-reactions{party: n,...}, my_reactions[]`.
+reactions{party: n,...}, my_reactions[], photos[{id,url,uploaded_by,width,height,position,created_at}]`.
 
 Community response: `id, name, description, kind, slug, lat, lon, radius_m, boundary, created_at, member_count,
 is_member, role, chat_id, posted_event_count, impact[{slug,name,unit,amount}]` (+ `distance_km` nearby).
@@ -70,7 +72,7 @@ is_member, role, chat_id, posted_event_count, impact[{slug,name,unit,amount}]` (
 | `event_reactions` | (event, user, reaction) reaction in party/heart/wow |
 | `impact_tags` | `slug`, `name`, `unit`: litter-bags, km-run, donations |
 | `event_impact_tags` | (event, tag), `amount` > 0 |
-| `photos` | `event_id` required, `storage_key`, `content_type` (no upload endpoint yet) |
+| `photos` | `event_id`, `storage_key` (object name `events/<event>/<photo>.jpg`, unique), `content_type`, `position`, `width`, `height` |
 | `chats` | `kind` event/community/direct; `event_id` or `community_id` or `direct_key` (`<smaller uuid>:<larger uuid>`) |
 | `chat_members` | members of direct chats (event/community chat members come from participants/memberships) |
 | `chat_reads` | (chat, user) `last_read_at` for unread counts |

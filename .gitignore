@@ -10,6 +10,7 @@ secrets/
 *.mobileprovision
 
 # Python
+backend/media/
 __pycache__/
 *.py[cod]
 .venv/

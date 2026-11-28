@@ -1,4 +1,4 @@
--- V8: expiring one-time tokens for email verification and password reset.
+-- V9: expiring one-time tokens for email verification and password reset.
 
 ALTER TABLE users
     ADD COLUMN email_verified boolean NOT NULL DEFAULT true;

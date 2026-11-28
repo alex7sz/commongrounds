@@ -77,12 +77,15 @@ struct OfferTile: View {
     }
 }
 
-/// The picture of an offer: the bundled photo, the photo its owner added, or the category gradient with a symbol.
+/// The picture of an offer: its first uploaded photo, the photo its owner added (mock), the bundled photo,
+/// or the category gradient with a symbol.
 struct OfferPicture: View {
     let item: OfferItem
     var symbolSize: CGFloat = 84
     var body: some View {
-        if let photo = item.userPhoto {
+        if let tile = item.photos.first {
+            PhotoTileView(tile: tile)
+        } else if let photo = item.userPhoto {
             Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill()).clipped()
         } else if let n = item.imageName {
             FilledImage(name: n)
@@ -91,6 +94,29 @@ struct OfferPicture: View {
                 LinearGradient(colors: [item.category.gradient.0, item.category.gradient.1], startPoint: .topLeading, endPoint: .bottomTrailing)
                 Image(systemName: item.category.symbol).font(.system(size: symbolSize, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
             }
+        }
+    }
+}
+
+/// Detail header of an offer: swipeable when the owner added several photos.
+struct OfferGallery: View {
+    let item: OfferItem
+    @State private var page = 0
+    var body: some View {
+        if item.photos.count > 1 {
+            ZStack(alignment: .bottomTrailing) {
+                TabView(selection: $page) {
+                    ForEach(Array(item.photos.enumerated()), id: \.element.id) { i, tile in
+                        PhotoTileView(tile: tile).tag(i)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                Text("\(page + 1) / \(item.photos.count)").font(.app(12, .bold)).foregroundStyle(.white)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(.black.opacity(0.45), in: Capsule()).padding(12)
+            }
+        } else {
+            OfferPicture(item: item)
         }
     }
 }
@@ -111,7 +137,7 @@ struct OfferDetailView: View {
             let mine = r.ownerID == store.meID
             let asked = r.interestedIDs.contains(store.meID)
             DetailScaffold {
-                OfferPicture(item: r)
+                OfferGallery(item: r)
             } content: {
                 HStack(spacing: 8) {
                     Pill(text: r.category.rawValue, symbol: r.category.symbol, tint: r.category.gradient.0)
@@ -228,8 +254,8 @@ struct CreateOfferView: View {
     @State private var communityID = ""
     @State private var place = ""
     @State private var pickup = ""
-    @State private var pickerItem: PhotosPickerItem?
-    @State private var photo: UIImage?
+    @State private var pickerItems: [PhotosPickerItem] = []
+    @State private var photos: [UIImage] = []
     @State private var bundledPhoto: String?           // photo that comes with the offer (sample data)
     @FocusState private var titleFocused: Bool
 
@@ -277,52 +303,65 @@ struct CreateOfferView: View {
             let t = title.trimmingCharacters(in: .whitespaces)
             if let editingID {
                 store.updateOffer(editingID, title: t, details: details, category: category, communityID: communityID,
-                                  place: place, pickup: pickup, photo: photo)
+                                  place: place, pickup: pickup, photo: photos.first)
             } else {
                 store.createOffer(title: t, details: details, category: category, communityID: communityID,
-                                  place: place, pickup: pickup, photo: photo)
+                                  place: place, pickup: pickup, photos: photos)
             }
             dismiss()
         }
         .onAppear {
             if let id = editingID, let o = store.offer(id), title.isEmpty {
                 title = o.title; details = o.details; category = o.category; isSkill = o.category.isSkill
-                communityID = o.communityID; place = o.place; pickup = o.pickup; photo = o.userPhoto; bundledPhoto = o.imageName
+                communityID = o.communityID; place = o.place; pickup = o.pickup; photos = o.userPhoto.map { [$0] } ?? []; bundledPhoto = o.imageName
             } else {
                 titleFocused = true
             }
         }
-        .onChange(of: pickerItem) {
-            guard let item = pickerItem else { return }
+        .onChange(of: pickerItems) {
+            let picked = pickerItems
             Task {
-                if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) { photo = img.downscaled(maxSide: 1200) }
+                var images: [UIImage] = []
+                for item in picked {
+                    if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
+                        images.append(img.downscaled(maxSide: 1600))
+                    }
+                }
+                photos = images
             }
         }
     }
 
-    /// The category banner, or your own photo once you added one.
+    /// The category banner, or your own photos once you added some (the first one, plus a count).
     private var banner: some View {
         ZStack(alignment: .bottomTrailing) {
-            if let photo {
+            if let photo = photos.first {
                 Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill()).clipped().frame(height: 140)
+                    .overlay(alignment: .topLeading) {
+                        if photos.count > 1 {
+                            Text("\(photos.count) photos").font(.app(12, .bold)).foregroundStyle(.white)
+                                .padding(.horizontal, 10).padding(.vertical, 5)
+                                .background(.black.opacity(0.45), in: Capsule()).padding(12)
+                        }
+                    }
             } else if let bundledPhoto {
                 FilledImage(name: bundledPhoto).frame(height: 140)
             } else {
                 CreateHero(symbol: category.symbol, colors: category.gradient)
             }
             HStack(spacing: 8) {
-                PhotosPicker(selection: $pickerItem, matching: .images) {
-                    Label(photo == nil && bundledPhoto == nil ? "Add photo" : "Change", systemImage: "camera.fill").font(.app(13, .bold))
+                PhotosPicker(selection: $pickerItems, maxSelectionCount: 5, matching: .images) {
+                    Label(photos.isEmpty && bundledPhoto == nil ? "Add photos" : "Change", systemImage: "camera.fill").font(.app(13, .bold))
                         .foregroundStyle(Palette.ink).padding(.horizontal, 12).padding(.vertical, 8)
                         .background(Palette.surface, in: Capsule()).shadow(color: .black.opacity(0.15), radius: 4, y: 2)
                 }
-                if photo != nil {
-                    Button { photo = nil; pickerItem = nil } label: {
+                if !photos.isEmpty {
+                    Button { photos = []; pickerItems = [] } label: {
                         Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.ink)
                             .frame(width: 32, height: 32).background(Palette.surface, in: Circle())
                             .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
                     }
-                    .buttonStyle(.plain).accessibilityLabel("Remove photo")
+                    .buttonStyle(.plain).accessibilityLabel("Remove photos")
                 }
             }
             .padding(12)

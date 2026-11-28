@@ -9,6 +9,8 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "pyjwt[crypto]>=2.9",
     "httpx[http2]>=0.27",
+    "python-multipart>=0.0.34",
+    "google-cloud-storage>=3.17.2",
 ]
 
 [dependency-groups]

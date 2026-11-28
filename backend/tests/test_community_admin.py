@@ -22,7 +22,8 @@ def setup(client, db):
 
 def test_create_with_boundary_roundtrips(client, db):
     _, h = make_user(db)
-    c = make_community(client, h, name="Schwabing", kind="neighborhood", boundary=SQUARE)
+    # Away from the seeded neighborhoods, which would count as duplicates.
+    c = make_community(client, h, name="Schwabing", kind="neighborhood", boundary=SQUARE, lat=47.5, lon=10.3)
     assert c["boundary"] == SQUARE
     assert client.get(f"/communities/{c['id']}", headers=h).json()["boundary"] == SQUARE
     assert make_community(client, h, name="Club", kind="interest")["boundary"] is None
