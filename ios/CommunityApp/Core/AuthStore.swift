@@ -47,6 +47,10 @@ private struct AppleSignInRequest: Encodable {
     let name: String?
 }
 
+private struct DevSignInRequest: Encodable {
+    let name: String
+}
+
 private struct AuthResponse: Decodable {
     let accessToken: String
     let userId: String
@@ -83,6 +87,18 @@ final class AuthStore {
         storage.save(response.accessToken)
         accessToken = response.accessToken
     }
+
+    #if DEBUG
+    /// Dev login without Apple (backend needs DEV_LOGIN=1, as the local compose stack has).
+    /// Used when the app is launched with `-devLogin <name>`, e.g. by agents in the simulator.
+    func devSignIn(name: String) async throws {
+        let unauthenticated = APIClient(baseURL: baseURL, tokenProvider: { nil }, session: session)
+        let response: AuthResponse = try await unauthenticated.request(
+            "/auth/dev", method: "POST", body: DevSignInRequest(name: name))
+        storage.save(response.accessToken)
+        accessToken = response.accessToken
+    }
+    #endif
 
     func signOut() {
         storage.clear()

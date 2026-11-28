@@ -120,3 +120,32 @@ def test_apple_token_expired_is_401(client, monkeypatch):
         auth.verify_apple_token(token)
     resp = client.post("/auth/apple", json={"identity_token": token})
     assert resp.status_code == 401
+
+
+def test_dev_login_only_when_enabled_and_one_user_per_name(client, monkeypatch):
+    import dataclasses
+
+    from app.modules.users import router as users_router
+
+    monkeypatch.setattr(users_router, "settings", dataclasses.replace(users_router.settings, dev_login=False))
+    assert client.post("/auth/dev", json={"name": "Ada"}).status_code == 404
+
+    monkeypatch.setattr(users_router, "settings", dataclasses.replace(users_router.settings, dev_login=True))
+    first = client.post("/auth/dev", json={"name": "Ada"}).json()
+    second = client.post("/auth/dev", json={"name": " ada "}).json()
+    assert first["user_id"] == second["user_id"]
+    me = client.get("/me", headers={"Authorization": f"Bearer {first['access_token']}"}).json()
+    assert me["name"] == "Ada"
+
+
+def test_login_fills_in_a_missing_name_but_keeps_an_existing_one(client, monkeypatch):
+    _fake_apple(monkeypatch, sub="apple-sub-name")
+
+    def login(name):
+        token = client.post("/auth/apple", json={"identity_token": "t", "name": name}).json()["access_token"]
+        return client.get("/me", headers={"Authorization": f"Bearer {token}"}).json()["name"]
+
+    assert login(None) is None
+    assert login("Marcel Dietl") == "Marcel Dietl"
+    assert login("Someone Else") == "Marcel Dietl"
+    assert login(None) == "Marcel Dietl"

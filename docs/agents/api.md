@@ -1,0 +1,61 @@
+# API and data model
+
+All endpoints except `/health`, `/auth/*` and `/impact-tags` need `Authorization: Bearer <token>`.
+JSON is snake_case; ids are UUIDs; times are ISO 8601 with time zone. Errors: `{"detail": "..."}`
+(422 from validation has a list instead). Live spec: `GET /docs` on a running backend.
+
+## Endpoints
+| Method, path | What |
+|---|---|
+| `POST /auth/apple` `{identity_token, name?}` | Sign in with Apple → `{access_token, user_id}` |
+| `POST /auth/dev` `{name}` | Dev login (only `DEV_LOGIN=1`, else 404); one user per name |
+| `GET /me` | `{id, name, created_at}` |
+| `POST /communities` `{name, description?, kind, lat, lon, radius_m}` | Create; creator becomes admin; community chat created |
+| `GET /me/communities` | Communities I am a member of |
+| `GET /communities/nearby?lat&lon&max_km=25` | Nearest first, with `distance_km` |
+| `GET /communities/{id}` | One community |
+| `POST /communities/{id}/join`, `/leave` | 204 |
+| `POST /communities/{id}/events` `{kind, name, description?, starts_at?, place?, lat?, lon?, type?, capacity?}` | Create a post (members only); organizer = me; group chat created |
+| `GET /communities/{id}/events?kind=` | Posts of one community |
+| `GET /events?kind=&lat=&lon=` | Posts in all my communities; lat/lon add `distance_km` |
+| `GET /events/{id}` | One post |
+| `POST /events/{id}/join`, `/leave` | 204; 409 if full / not open / organizer leaving |
+| `PATCH /events/{id}/status` `{status}` | Organizer only; allowed values depend on kind |
+| `POST /events/{id}/post` `{caption?, story?, impacts: [{tag, amount}]}` | Organizer; event must have `took_place`; puts it in the feed |
+| `PUT` / `DELETE /events/{id}/reactions/{party,heart,wow}` | 204; PUT needs membership |
+| `GET /news` | Posted events in my communities, newest post first |
+| `GET /impact-tags` | `[{slug, name, unit}]` |
+| `GET /chats` | My chats (event, community, direct) with `members`, `last_message`, `unread` |
+| `POST /chats/direct` `{user_id}` | Get or create the private chat with that user |
+| `GET /chats/{id}` | One chat (403 if I am not in it) |
+| `GET /chats/{id}/messages?since=` | Oldest first, latest 200; poll with `since` = newest `created_at` |
+| `POST /chats/{id}/messages` `{text}` | 201 message; also marks the chat read for me |
+| `POST /chats/{id}/read` | 204; unread = messages from others after this |
+
+Post response (`EventOut`, also used by `/news`): `id, community_id, kind, name, description, starts_at,
+place, lat, lon, type, status, capacity, created_at, organizer_id, participants[{id,name,role,status}],
+participant_count, chat_id, distance_km, posted_at, caption, story, impacts[{slug,name,unit,amount}],
+reactions{party: n,...}, my_reactions[]`.
+
+Community response: `id, name, description, kind, slug, lat, lon, radius_m, created_at, member_count,
+is_member, role, chat_id, posted_event_count, impact[{slug,name,unit,amount}]` (+ `distance_km` nearby).
+
+## Tables (after V4)
+| Table | Key columns / rules |
+|---|---|
+| `users` | `apple_sub` unique (`dev:<name>` for dev logins, `seed-user-N` for seed users), `name` |
+| `communities` | `location` geography point + `radius_m` (≤ 100 km), `kind` city/neighborhood/interest, `slug` unique nullable |
+| `memberships` | (community, user), `role` member/admin |
+| `events` | all posts: `kind` event/need/offer, `status` (per kind, DB-checked), `type`, `place`, `location`, `starts_at`, `capacity`, `posted_at`/`caption`/`story` (only when kind=event and took_place) |
+| `event_participants` | (event, user), `role` organizer/participant, `status` pending/accepted |
+| `event_reactions` | (event, user, reaction) reaction in party/heart/wow |
+| `impact_tags` | `slug`, `name`, `unit`: litter-bags, km-run, donations |
+| `event_impact_tags` | (event, tag), `amount` > 0 |
+| `photos` | `event_id` required, `storage_key`, `content_type` (no upload endpoint yet) |
+| `chats` | `kind` event/community/direct; `event_id` or `community_id` or `direct_key` (`<smaller uuid>:<larger uuid>`) |
+| `chat_members` | members of direct chats (event/community chat members come from participants/memberships) |
+| `chat_reads` | (chat, user) `last_read_at` for unread counts |
+| `messages` | `chat_id`, `user_id` (null after account deletion), `text`, `created_at` |
+
+Deleting a user keeps their content (`created_by`, `messages.user_id`, `photos.uploaded_by` → NULL) and
+removes memberships, participations, reactions and direct-chat memberships.

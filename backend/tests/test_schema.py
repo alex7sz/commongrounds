@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 CHECK_VIOLATION = "23514"
 UNIQUE_VIOLATION = "23505"
+NOT_NULL_VIOLATION = "23502"
 
 
 def _user(db):
@@ -25,24 +26,14 @@ def _community(db, user_id=None, radius_m=500):
     ).scalar_one()
 
 
-def _event(db, community_id, kind="event", direction=None, capacity=None, status=None, user_id=None):
-    sql = (
-        "INSERT INTO events (community_id, name, kind, direction, capacity, created_by"
-        + (", status" if status else "")
-        + ") VALUES (:c, 'e', :k, :d, :cap, :u"
-        + (", :st" if status else "")
-        + ") RETURNING id"
-    )
-    params = {"c": community_id, "k": kind, "d": direction, "cap": capacity, "u": user_id}
-    if status:
-        params["st"] = status
-    return db.execute(text(sql), params).scalar_one()
-
-
-def _news(db, community_id):
+def _event(db, community_id, kind="event", capacity=None, status=None, user_id=None):
+    status = status or ("planned" if kind == "event" else "open")
     return db.execute(
-        text("INSERT INTO news (community_id, name) VALUES (:c, 'n') RETURNING id"),
-        {"c": community_id},
+        text(
+            "INSERT INTO events (community_id, name, kind, capacity, status, created_by) "
+            "VALUES (:c, 'e', :k, :cap, :st, :u) RETURNING id"
+        ),
+        {"c": community_id, "k": kind, "cap": capacity, "st": status, "u": user_id},
     ).scalar_one()
 
 
@@ -60,42 +51,47 @@ def _accept(db, sql, params=None):
         db.execute(text(sql), params or {})
 
 
-def test_skill_post_without_direction_rejected(db):
+def test_post_kinds_are_event_need_offer(db):
     c = _community(db)
+    for kind in ("event", "need", "offer"):
+        _event(db, c, kind=kind)
     _reject(
         db,
         "INSERT INTO events (community_id, name, kind) VALUES (:c, 'e', 'skill')",
         {"c": c},
-        constraint="events_direction_matches_kind",
+        constraint="events_kind_check",
     )
 
 
-def test_resource_post_without_direction_rejected(db):
+def test_status_must_match_kind(db):
     c = _community(db)
     _reject(
         db,
-        "INSERT INTO events (community_id, name, kind) VALUES (:c, 'e', 'resource')",
+        "INSERT INTO events (community_id, name, kind, status) VALUES (:c, 'e', 'need', 'planned')",
         {"c": c},
-        constraint="events_direction_matches_kind",
+        constraint="events_status_matches_kind",
     )
-
-
-def test_event_with_direction_rejected(db):
-    c = _community(db)
     _reject(
         db,
-        "INSERT INTO events (community_id, name, kind, direction) VALUES (:c, 'e', 'event', 'offer')",
+        "INSERT INTO events (community_id, name, kind, status) VALUES (:c, 'e', 'event', 'open')",
         {"c": c},
-        constraint="events_direction_matches_kind",
+        constraint="events_status_matches_kind",
     )
 
 
-def test_skill_request_with_direction_accepted(db):
+def test_only_events_that_took_place_can_be_posted(db):
     c = _community(db)
-    with db.begin_nested():
-        e = _event(db, c, kind="skill", direction="request")
-    row = db.execute(text("SELECT kind, direction FROM events WHERE id = :i"), {"i": e}).one()
-    assert (row.kind, row.direction) == ("skill", "request")
+    planned = _event(db, c)
+    need = _event(db, c, kind="need")
+    done = _event(db, c, status="took_place")
+    for e in (planned, need):
+        _reject(
+            db,
+            "UPDATE events SET posted_at = now() WHERE id = :e",
+            {"e": e},
+            constraint="events_posted_only_after_it_took_place",
+        )
+    _accept(db, "UPDATE events SET posted_at = now() WHERE id = :e", {"e": done})
 
 
 def test_capacity_zero_rejected(db):
@@ -127,10 +123,12 @@ def test_capacity_null_and_positive_accepted(db):
     assert rows[b] == 10
 
 
-def test_status_open_and_done_accepted_invalid_rejected(db):
+def test_statuses_per_kind_accepted_invalid_rejected(db):
     c = _community(db)
-    for status in ("planned", "took_place", "cancelled", "open", "done"):
+    for status in ("planned", "took_place", "cancelled"):
         _event(db, c, status=status)
+    for status in ("open", "done", "cancelled"):
+        _event(db, c, kind="offer", status=status)
     _reject(
         db,
         "INSERT INTO events (community_id, name, status) VALUES (:c, 'e', 'bogus')",
@@ -189,63 +187,72 @@ def test_membership_role_defaults_to_member_and_rejects_invalid(db):
     )
 
 
-def test_photo_needs_exactly_one_parent(db):
+def test_photo_needs_an_event(db):
+    e = _event(db, _community(db))
+    insert = "INSERT INTO photos (event_id, storage_key, content_type) VALUES (:e, 'k', 'image/jpeg')"
+    _reject(db, insert, {"e": None}, sqlstate=NOT_NULL_VIOLATION)
+    _accept(db, insert, {"e": e})
+
+
+def test_impact_tags_are_the_three_metrics(db):
+    rows = db.execute(text("SELECT slug, unit FROM impact_tags ORDER BY slug")).all()
+    assert [tuple(r) for r in rows] == [
+        ("donations", "donations"),
+        ("km-run", "km run"),
+        ("litter-bags", "bags of litter"),
+    ]
+
+
+def test_impact_amount_must_be_positive(db):
+    e = _event(db, _community(db))
+    tag = db.execute(text("SELECT id FROM impact_tags WHERE slug = 'km-run'")).scalar_one()
+    insert = "INSERT INTO event_impact_tags (event_id, tag_id, amount) VALUES (:e, :t, :a)"
+    _reject(db, insert, {"e": e, "t": tag, "a": 0}, constraint="event_impact_tags_amount_check")
+    _accept(db, insert, {"e": e, "t": tag, "a": 12.5})
+
+
+def test_reactions_only_the_three_emojis_once_per_user(db):
+    u = _user(db)
+    e = _event(db, _community(db))
+    insert = "INSERT INTO event_reactions (event_id, user_id, reaction) VALUES (:e, :u, :r)"
+    _reject(db, insert, {"e": e, "u": u, "r": "thumbs"}, constraint="event_reactions_reaction_check")
+    for r in ("party", "heart", "wow"):
+        _accept(db, insert, {"e": e, "u": u, "r": r})
+    _reject(db, insert, {"e": e, "u": u, "r": "heart"}, sqlstate=UNIQUE_VIOLATION)
+
+
+def test_chat_parent_must_match_kind(db):
     c = _community(db)
     e = _event(db, c)
-    n = _news(db, c)
+    check = "chats_parent_matches_kind"
+    _reject(db, "INSERT INTO chats (kind, community_id) VALUES ('event', :c)", {"c": c}, constraint=check)
+    _reject(db, "INSERT INTO chats (kind, event_id) VALUES ('direct', :e)", {"e": e}, constraint=check)
+    _reject(db, "INSERT INTO chats (kind) VALUES ('direct')", constraint=check)
+    _accept(db, "INSERT INTO chats (kind, direct_key) VALUES ('direct', 'a:b')")
+    _reject(
+        db,
+        "INSERT INTO chats (kind, direct_key) VALUES ('direct', 'a:b')",
+        sqlstate=UNIQUE_VIOLATION,
+        constraint="chats_direct_key_key",
+    )
+
+
+def test_community_kind_and_unique_slug(db):
     insert = (
-        "INSERT INTO photos (event_id, news_id, storage_key, content_type) "
-        "VALUES (:e, :n, 'k', 'image/jpeg')"
+        "INSERT INTO communities (name, location, radius_m, kind, slug) "
+        "VALUES ('c', ST_GeogFromText('POINT(11.5 48.1)'), 500, :k, :s)"
     )
-    _reject(db, insert, {"e": e, "n": n}, constraint="photos_exactly_one_parent")
-    _reject(db, insert, {"e": None, "n": None}, constraint="photos_exactly_one_parent")
-    _accept(db, insert, {"e": e, "n": None})
-    _accept(db, insert, {"e": None, "n": n})
-
-
-def test_impact_tags_seeded_with_eight_slugs(db):
-    slugs = {r[0] for r in db.execute(text("SELECT slug FROM impact_tags")).all()}
-    assert {
-        "environment",
-        "accessibility",
-        "social-connection",
-        "education",
-        "health",
-        "food-sharing",
-        "culture",
-        "mobility",
-    } <= slugs
-    assert len(slugs) >= 8
-
-
-def test_tag_link_tables_reject_duplicates(db):
-    c = _community(db)
-    e = _event(db, c)
-    tag = db.execute(text("SELECT id FROM impact_tags WHERE slug = 'health'")).scalar_one()
-    _accept(db, "INSERT INTO event_impact_tags (event_id, tag_id) VALUES (:e, :t)", {"e": e, "t": tag})
-    _reject(
-        db,
-        "INSERT INTO event_impact_tags (event_id, tag_id) VALUES (:e, :t)",
-        {"e": e, "t": tag},
-        sqlstate=UNIQUE_VIOLATION,
-        constraint="event_impact_tags_pkey",
-    )
-    _accept(db, "INSERT INTO community_impact_tags (community_id, tag_id) VALUES (:c, :t)", {"c": c, "t": tag})
-    _reject(
-        db,
-        "INSERT INTO community_impact_tags (community_id, tag_id) VALUES (:c, :t)",
-        {"c": c, "t": tag},
-        sqlstate=UNIQUE_VIOLATION,
-        constraint="community_impact_tags_pkey",
-    )
+    _reject(db, insert, {"k": "village", "s": None}, constraint="communities_kind_check")
+    _accept(db, insert, {"k": "city", "s": "test-slug"})
+    _reject(db, insert, {"k": "city", "s": "test-slug"}, sqlstate=UNIQUE_VIOLATION)
 
 
 def test_second_chat_for_same_event_rejected(db):
     e = _event(db, _community(db))
-    _accept(db, "INSERT INTO chats (event_id) VALUES (:e)", {"e": e})
+    _accept(db, "INSERT INTO chats (kind, event_id) VALUES ('event', :e)", {"e": e})
     _reject(
         db,
-        "INSERT INTO chats (event_id) VALUES (:e)",
+        "INSERT INTO chats (kind, event_id) VALUES ('event', :e)",
         {"e": e},
         sqlstate=UNIQUE_VIOLATION,
         constraint="chats_event_id_key",
@@ -254,10 +261,10 @@ def test_second_chat_for_same_event_rejected(db):
 
 def test_second_chat_for_same_community_rejected(db):
     c = _community(db)
-    _accept(db, "INSERT INTO chats (community_id) VALUES (:c)", {"c": c})
+    _accept(db, "INSERT INTO chats (kind, community_id) VALUES ('community', :c)", {"c": c})
     _reject(
         db,
-        "INSERT INTO chats (community_id) VALUES (:c)",
+        "INSERT INTO chats (kind, community_id) VALUES ('community', :c)",
         {"c": c},
         sqlstate=UNIQUE_VIOLATION,
         constraint="chats_community_id_key",
@@ -275,7 +282,7 @@ def test_radius_bounds_enforced(db):
         _accept(db, insert, {"r": good})
 
 
-def test_pictures_columns_and_user_location_are_gone(db):
+def test_removed_columns_and_tables_are_gone(db):
     cols = {
         (r[0], r[1])
         for r in db.execute(
@@ -285,9 +292,12 @@ def test_pictures_columns_and_user_location_are_gone(db):
             )
         ).all()
     }
+    tables = {t for t, _ in cols}
     assert ("events", "pictures") not in cols
-    assert ("news", "pictures") not in cols
+    assert ("events", "direction") not in cols
     assert ("users", "location") not in cols
+    assert ("photos", "news_id") not in cols
+    assert "news" not in tables and "community_impact_tags" not in tables
     assert ("events", "kind") in cols
 
 
@@ -295,23 +305,32 @@ def test_deleting_user_keeps_their_content(db):
     u = _user(db)
     c = _community(db, user_id=u)
     e = _event(db, c, user_id=u)
-    n = _news(db, c)
     db.execute(text("INSERT INTO memberships (community_id, user_id) VALUES (:c, :u)"), {"c": c, "u": u})
     db.execute(
         text("INSERT INTO event_participants (event_id, user_id, role) VALUES (:e, :u, 'organizer')"),
         {"e": e, "u": u},
     )
-    chat = db.execute(text("INSERT INTO chats (event_id) VALUES (:e) RETURNING id"), {"e": e}).scalar_one()
+    chat = db.execute(
+        text("INSERT INTO chats (kind, event_id) VALUES ('event', :e) RETURNING id"), {"e": e}
+    ).scalar_one()
+    direct = db.execute(
+        text("INSERT INTO chats (kind, direct_key) VALUES ('direct', 'x:y') RETURNING id")
+    ).scalar_one()
+    db.execute(text("INSERT INTO chat_members (chat_id, user_id) VALUES (:c, :u)"), {"c": direct, "u": u})
+    db.execute(
+        text("INSERT INTO event_reactions (event_id, user_id, reaction) VALUES (:e, :u, 'wow')"),
+        {"e": e, "u": u},
+    )
     msg = db.execute(
         text("INSERT INTO messages (chat_id, user_id, text) VALUES (:ch, :u, 'hi') RETURNING id"),
         {"ch": chat, "u": u},
     ).scalar_one()
     photo = db.execute(
         text(
-            "INSERT INTO photos (news_id, uploaded_by, storage_key, content_type) "
-            "VALUES (:n, :u, 'k', 'image/png') RETURNING id"
+            "INSERT INTO photos (event_id, uploaded_by, storage_key, content_type) "
+            "VALUES (:e, :u, 'k', 'image/png') RETURNING id"
         ),
-        {"n": n, "u": u},
+        {"e": e, "u": u},
     ).scalar_one()
 
     db.execute(text("DELETE FROM users WHERE id = :u"), {"u": u})
@@ -322,3 +341,5 @@ def test_deleting_user_keeps_their_content(db):
     assert db.execute(text("SELECT uploaded_by FROM photos WHERE id = :i"), {"i": photo}).one() == (None,)
     assert db.execute(text("SELECT count(*) FROM memberships WHERE community_id = :c"), {"c": c}).scalar_one() == 0
     assert db.execute(text("SELECT count(*) FROM event_participants WHERE event_id = :e"), {"e": e}).scalar_one() == 0
+    assert db.execute(text("SELECT count(*) FROM chat_members WHERE chat_id = :c"), {"c": direct}).scalar_one() == 0
+    assert db.execute(text("SELECT count(*) FROM event_reactions WHERE event_id = :e"), {"e": e}).scalar_one() == 0

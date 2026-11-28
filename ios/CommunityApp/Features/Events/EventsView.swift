@@ -380,6 +380,13 @@ struct EventDetailView: View {
             HStack(spacing: 10) {
                 AvatarView(user: store.user(e.organizerID), size: 26)
                 Text("Organized by \(store.user(e.organizerID).name)").font(.app(15)).foregroundStyle(Palette.ink)
+                if e.organizerID != store.meID {
+                    Spacer()
+                    Button { store.openDirectChat(with: e.organizerID) } label: {
+                        Label("Message", systemImage: "bubble.left.fill").font(.app(13, .semibold))
+                    }
+                    .buttonStyle(.bordered).tint(Palette.primary)
+                }
             }
         }
     }
@@ -517,7 +524,8 @@ struct PostEventSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     let event: Event
-    @State private var impact = ""
+    @State private var metric: String?
+    @State private var amount = ""
     @State private var caption = ""
     @State private var story = ""
 
@@ -534,8 +542,21 @@ struct PostEventSheet: View {
                         }
                     }
 
-                    field("What did you achieve?", hint: "Shown as the impact label") {
-                        TextField(event.type.defaultImpact, text: $impact).fieldStyle()
+                    field("What did you achieve?", hint: "Pick what you measured and how much. Optional.") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack {
+                                    ForEach(store.impactTags) { t in
+                                        FilterChip(title: t.name, symbol: t.symbol, selected: metric == t.slug) {
+                                            metric = metric == t.slug ? nil : t.slug
+                                        }
+                                    }
+                                }
+                            }
+                            if let unit = store.impactTags.first(where: { $0.slug == metric })?.unit {
+                                TextField("How many \(unit)?", text: $amount).keyboardType(.decimalPad).fieldStyle()
+                            }
+                        }
                     }
                     field("Short description", hint: "Shown in the newsfeed · \(caption.count)/140") {
                         TextField("One or two sentences", text: $caption, axis: .vertical).lineLimit(2...3)
@@ -548,6 +569,8 @@ struct PostEventSheet: View {
                     }
 
                     PrimaryButton(title: "Post to newsfeed", symbol: "paperplane.fill", tint: Palette.terracotta, fg: .white) {
+                        let value = Double(amount.replacingOccurrences(of: ",", with: ".")).flatMap { $0 > 0 ? $0 : nil }
+                        let impact = metric.flatMap { m in value.map { (slug: m, amount: $0) } }
                         store.post(event.id, impact: impact, caption: caption, story: story); dismiss()
                     }
                     .padding(.top, 4)

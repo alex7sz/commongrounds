@@ -4,14 +4,27 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+# A post is an event (meet up), a need (someone, e.g. a charity, is searching for something)
+# or an offer (someone gives something away). All three live in the events table.
+Kind = Literal["event", "need", "offer"]
+Reaction = Literal["party", "heart", "wow"]
+
+EVENT_STATUSES = ("planned", "took_place", "cancelled")
+NEED_OFFER_STATUSES = ("open", "done", "cancelled")
+
 
 class EventCreate(BaseModel):
+    kind: Kind = "event"
     name: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     starts_at: datetime | None = None
+    place: str | None = Field(default=None, max_length=200)
     lat: float | None = Field(default=None, ge=-90, le=90)
     lon: float | None = Field(default=None, ge=-180, le=180)
+    # Category: an event type (cleanup, sport, ...) or a need/offer category (food, clothes, ...).
     type: str | None = Field(default=None, max_length=50)
+    # Accepted participants it takes, organizer not counted. None means no limit.
+    capacity: int | None = Field(default=None, gt=0)
 
     @model_validator(mode="after")
     def _lat_lon_together(self) -> "EventCreate":
@@ -21,18 +34,58 @@ class EventCreate(BaseModel):
 
 
 class EventStatusUpdate(BaseModel):
-    status: Literal["planned", "took_place", "cancelled"]
+    status: Literal["planned", "took_place", "cancelled", "open", "done"]
+
+
+class ImpactIn(BaseModel):
+    tag: str = Field(min_length=1, description="impact tag slug, see GET /impact-tags")
+    amount: float = Field(gt=0)
+
+
+class EventPost(BaseModel):
+    caption: str | None = Field(default=None, max_length=140)
+    story: str | None = Field(default=None, max_length=10000)
+    impacts: list[ImpactIn] = []
+
+
+class Participant(BaseModel):
+    id: uuid.UUID
+    name: str | None
+    role: Literal["organizer", "participant"]
+    status: Literal["pending", "accepted"]
+
+
+class Impact(BaseModel):
+    slug: str
+    name: str
+    unit: str
+    amount: float
 
 
 class EventOut(BaseModel):
     id: uuid.UUID
     community_id: uuid.UUID
+    kind: Kind
     name: str
     description: str | None
     starts_at: datetime | None
+    place: str | None
     lat: float | None
     lon: float | None
     type: str | None
     status: str
+    capacity: int | None
     created_at: datetime
+    organizer_id: uuid.UUID | None
+    participants: list[Participant]
     participant_count: int
+    chat_id: uuid.UUID | None
+    # Only set when the list was asked for with lat/lon.
+    distance_km: float | None = None
+    # Newsfeed fields, set once the organizer posted the event.
+    posted_at: datetime | None
+    caption: str | None
+    story: str | None
+    impacts: list[Impact]
+    reactions: dict[str, int]
+    my_reactions: list[str]
