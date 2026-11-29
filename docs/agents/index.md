@@ -37,6 +37,7 @@ Views ──> Store ──> APIClient ──HTTPS/JSON──> routers ──raw 
 | Backend tests (real DB, each test rolled back) | `backend/tests/` (`helpers.py` builders) |
 | Harness scripts | `scripts/check.sh`, `scripts/smoke.py`, `scripts/dev-reset.sh`, `scripts/deploy.sh` |
 | iOS views | `ios/CommonGrounds/Features/<Tab>/` |
+| Community page (opened everywhere via `.opensCommunity(id)`) | `Features/Communities/CommunityDetailView.swift`, `OpensCommunity.swift` |
 | iOS state + actions used by every view | `ios/CommonGrounds/Mock/Store.swift` |
 | iOS live mode: loading, mapping, polling | `ios/CommonGrounds/Core/Backend.swift` |
 | iOS wire types (API JSON) | `ios/CommonGrounds/Core/Models.swift` |
