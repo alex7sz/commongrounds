@@ -7,7 +7,8 @@ from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException, Header
+from fastapi import APIRouter, Depends, HTTPException, Header, Request
+from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -75,6 +76,16 @@ def _issue_auth_token(session: Session, user: User, kind: str, hours: int) -> st
     return raw
 
 
+def _confirm_link(request: Request, raw: str) -> str:
+    base = settings.public_base_url or str(request.base_url).rstrip("/")
+    return f"{base}/auth/email/confirm?token={raw}"
+
+
+def _verification_mail(request: Request, raw: str, what: str) -> str:
+    return (f"Welcome to Common Grounds!\n\nConfirm your email for your {what} by opening this link:\n\n"
+            f"{_confirm_link(request, raw)}\n\nThe link works for 24 hours. If you did not sign up, ignore this email.\n")
+
+
 def _verification_required() -> bool:
     return bool(settings.smtp_host and settings.require_email_verification)
 
@@ -131,7 +142,7 @@ def login_with_apple(body: AppleLoginIn, session: Session = Depends(get_session)
 
 
 @router.post("/auth/email/register", response_model=TokenOut)
-def register_email(body: EmailRegisterIn, session: Session = Depends(get_session)) -> TokenOut:
+def register_email(body: EmailRegisterIn, request: Request, session: Session = Depends(get_session)) -> TokenOut:
     email = _email(body.email)
     if _email_user(session, email):
         raise HTTPException(status_code=409, detail="An account with this email already exists")
@@ -142,8 +153,7 @@ def register_email(body: EmailRegisterIn, session: Session = Depends(get_session
     session.flush()
     if not user.email_verified:
         raw = _issue_auth_token(session, user, "email_verification", 24)
-        _send_auth_email(email, "Verify your Common Ground email",
-                         f"Use this verification token in Common Ground:\n\n{raw}\n", raw)
+        _send_auth_email(email, "Confirm your Common Grounds email", _verification_mail(request, raw, "account"), raw)
     session.commit()
     session.refresh(user)
     return _token(user)
@@ -160,7 +170,7 @@ def login_email(body: EmailLoginIn, session: Session = Depends(get_session)) -> 
 
 
 @router.post("/auth/charity/register", response_model=TokenOut, dependencies=[Depends(trust.rate_limit(10))])
-def register_charity(body: CharityRegisterIn, session: Session = Depends(get_session)) -> TokenOut:
+def register_charity(body: CharityRegisterIn, request: Request, session: Session = Depends(get_session)) -> TokenOut:
     email = _email(body.email)
     if _email_user(session, email):
         raise HTTPException(status_code=409, detail="An account with this email already exists")
@@ -190,8 +200,7 @@ def register_charity(body: CharityRegisterIn, session: Session = Depends(get_ses
     ))
     if not user.email_verified:
         raw = _issue_auth_token(session, user, "email_verification", 24)
-        _send_auth_email(email, "Verify your Common Ground charity account",
-                         f"Use this verification token in Common Ground:\n\n{raw}\n", raw)
+        _send_auth_email(email, "Confirm your Common Grounds charity email", _verification_mail(request, raw, "charity account"), raw)
     session.commit()
     session.refresh(user)
     return _token(user)
@@ -211,6 +220,23 @@ def verify_email(body: TokenIn, session: Session = Depends(get_session)) -> Auth
             message = "Email verified. To get the verified badge, prove your website is yours (see your profile)."
     session.commit()
     return AuthActionOut(message=message)
+
+
+_CONFIRM_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Common Grounds</title><style>body{font-family:-apple-system,system-ui,sans-serif;max-width:420px;margin:12vh auto;padding:0 20px;text-align:center;color:#222}
+button{background:#1B8A5A;color:#fff;border:0;border-radius:12px;padding:14px 22px;font-size:17px;font-weight:600}p{line-height:1.5}</style></head>
+<body><h1>Common Grounds</h1><p id="msg">Tap the button to confirm your email.</p><button id="go">Confirm email</button>
+<script>const t=new URLSearchParams(location.search).get("token")||"";
+document.getElementById("go").onclick=async()=>{const b=document.getElementById("go"),m=document.getElementById("msg");b.disabled=true;
+try{const r=await fetch("/auth/email/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:t})});
+const j=await r.json();m.textContent=r.ok?j.message+" Go back to the app and log in.":(j.detail||"This link is invalid or expired.");if(r.ok)b.remove();else b.disabled=false;}
+catch(e){m.textContent="Something went wrong. Try again.";b.disabled=false;}};</script></body></html>"""
+
+
+@router.get("/auth/email/confirm", response_class=HTMLResponse, include_in_schema=False)
+def confirm_email_page() -> HTMLResponse:
+    # A button, not an automatic confirmation: mail scanners that open links must not use up the token.
+    return HTMLResponse(_CONFIRM_PAGE)
 
 
 @router.post("/auth/password-reset/request", response_model=AuthActionOut)

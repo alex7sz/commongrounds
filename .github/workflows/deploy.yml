@@ -59,3 +59,5 @@ jobs:
           SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          REQUIRE_EMAIL_VERIFICATION: ${{ secrets.REQUIRE_EMAIL_VERIFICATION }}
+          PUBLIC_BASE_URL: ${{ secrets.PUBLIC_BASE_URL }}

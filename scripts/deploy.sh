@@ -34,7 +34,7 @@ echo "==> Deploying api"
 # sends confirmation and reset mails. Without it signup works without email. "^|^" lets values contain commas, spaces and "@" (email addresses).
 MAIL_ARGS=()
 if [[ -n "${SMTP_HOST:-}" ]]; then
-  MAIL_ARGS=(--update-env-vars "^|^SMTP_HOST=$SMTP_HOST|SMTP_PORT=${SMTP_PORT:-587}|SMTP_USERNAME=${SMTP_USERNAME:-}|SMTP_PASSWORD=${SMTP_PASSWORD:-}|EMAIL_FROM=${EMAIL_FROM:-}")
+  MAIL_ARGS=(--update-env-vars "^|^SMTP_HOST=$SMTP_HOST|SMTP_PORT=${SMTP_PORT:-587}|SMTP_USERNAME=${SMTP_USERNAME:-}|SMTP_PASSWORD=${SMTP_PASSWORD:-}|EMAIL_FROM=${EMAIL_FROM:-}|REQUIRE_EMAIL_VERIFICATION=${REQUIRE_EMAIL_VERIFICATION:-}|PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}")
 fi
 gcloud run deploy api --project=$PROJECT --region=$REGION --image="$API_IMAGE" ${MAIL_ARGS[@]+"${MAIL_ARGS[@]}"}
 

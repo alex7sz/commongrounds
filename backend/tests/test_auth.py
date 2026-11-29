@@ -347,3 +347,27 @@ def test_email_server_alone_does_not_require_confirmation(client, monkeypatch):
     registered = client.post("/auth/email/register", json={"name": "Mail Ada", "email": "m@example.com", "password": "correct horse"})
     assert registered.status_code == 200
     assert client.post("/auth/email/login", json={"email": "m@example.com", "password": "correct horse"}).status_code == 200
+
+
+def test_confirmation_mail_contains_a_working_link(client, monkeypatch):
+    import dataclasses
+    import re
+
+    from app.modules.users import router as users_router
+
+    monkeypatch.setattr(
+        users_router, "settings",
+        dataclasses.replace(users_router.settings, dev_login=False, smtp_host="smtp.test", require_email_verification=True,
+                            public_base_url="https://api.example"),
+    )
+    sent = []
+    monkeypatch.setattr(users_router, "_send_auth_email", lambda r, s, b, raw: sent.append(b))
+    client.post("/auth/email/register", json={"name": "Link Ada", "email": "l@example.com", "password": "correct horse"})
+    assert client.post("/auth/email/login", json={"email": "l@example.com", "password": "correct horse"}).status_code == 403
+    link = re.search(r"https://api\.example(/auth/email/confirm\?token=\S+)", sent[0]).group(1)
+    page = client.get(link)
+    assert page.status_code == 200 and "Confirm email" in page.text
+    # opening the page does not use up the token; the button does
+    token = link.split("token=")[1]
+    assert client.post("/auth/email/verify", json={"token": token}).status_code == 200
+    assert client.post("/auth/email/login", json={"email": "l@example.com", "password": "correct horse"}).status_code == 200
