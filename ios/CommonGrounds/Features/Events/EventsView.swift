@@ -666,6 +666,11 @@ struct PostEventSheet: View {
                     Text(isEdit ? "Change what your community sees about this event. It keeps its place in the feed."
                                 : "Share the result with your community. Everyone who took part can add photos afterwards.")
                         .font(.app(15)).foregroundStyle(Palette.muted)
+                    if !isEdit, event.photos.contains(where: { $0.serverID != nil }) {
+                        Label("The photos uploaded to this event are already included. Remove the ones you don't want, reorder them, or add more.",
+                              systemImage: "photo.on.rectangle.angled")
+                            .font(.app(13, .semibold)).foregroundStyle(Palette.muted)
+                    }
                     PhotoEditor(kept: $kept, images: $images)
 
                     field("What did you achieve?", hint: "Pick what you measured and how much. Optional.") {
