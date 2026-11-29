@@ -3,6 +3,8 @@ import SwiftUI
 struct WantedCard: View {
     @Environment(Store.self) private var store
     let wantedID: String
+    /// The interest that made this show up high in the list ("For you").
+    var forYou: Interest? = nil
 
     var body: some View {
         if let s = store.wanted.first(where: { $0.id == wantedID }) {
@@ -30,6 +32,7 @@ struct WantedCard: View {
                             s.category.pill
                         }
                     }
+                    if let forYou { ForYouPill(interest: forYou) }
                     if let cover = s.photos.first {
                         PhotoTileView(tile: cover).frame(height: 150)
                             .clipShape(RoundedRectangle(cornerRadius: Radius.compact, style: .continuous))

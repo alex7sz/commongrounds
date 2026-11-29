@@ -60,10 +60,10 @@ enum Interest: String, CaseIterable, Identifiable {
     /// ("cycl" finds "cycling"); a trailing "|" means the whole word ("read|" does not find "ready").
     var keywords: [String] {
         switch self {
-        case .nature: return ["clean", "litter", "plastic", "trash", "tree", "nature", "forest", "park", "heide"]
+        case .nature: return ["clean up", "cleanup", "litter", "plastic", "trash", "tree", "nature", "forest", "park|", "parks", "river", "lake"]
         case .sport: return ["run", "sport", "fitness", "jog", "marathon", "8k", "15k", "workout", "training"]
         case .cycling: return ["bike", "cycl", "ride|", "bicycle", "critical mass"]
-        case .garden: return ["garden", "plant", "seed", "herb", "tomato", "flower"]
+        case .garden: return ["garden", "plant", "seed", "herb", "tomato", "flower", "apple", "fruit", "vegetable", "compost"]
         case .repair: return ["repair", "fix", "upcycl", "tool", "sew", "mend"]
         case .social: return ["game", "board", "chess", "social", "neighbo", "party"]
         case .hiking: return ["hik", "trail", "mountain", "outdoor", "alps"]
@@ -101,14 +101,18 @@ enum Recommender {
         return " " + words + " "
     }
 
-    /// The interests (in the given order) that the text is about.
-    static func matches(_ text: String, interests: [Interest]) -> [Interest] {
+    private static func found(_ keyword: String, in hay: String) -> Bool {
+        keyword.hasSuffix("|") ? hay.contains(" " + keyword.dropLast() + " ") : hay.contains(" " + keyword)
+    }
+
+    /// The interests (in the given order) that something is about.
+    /// A keyword in the `title` is enough. In the `details` one word is only a passing mention ("a walk in the garden"
+    /// does not make a care-home visit a gardening thing), so it takes two different keywords there.
+    static func matches(title: String, details: String = "", interests: [Interest]) -> [Interest] {
         guard !interests.isEmpty else { return [] }
-        let hay = normalized(text)
+        let head = normalized(title), body = normalized(details)
         return interests.filter { i in
-            i.keywords.contains { k in
-                k.hasSuffix("|") ? hay.contains(" " + k.dropLast() + " ") : hay.contains(" " + k)
-            }
+            i.keywords.contains { found($0, in: head) } || i.keywords.filter { found($0, in: body) }.count >= 2
         }
     }
 }
@@ -118,18 +122,18 @@ extension Store {
     var myInterests: [Interest] { interests.compactMap(Interest.init(rawValue:)) }
 
     func matches(event e: Event) -> [Interest] {
-        Recommender.matches("\(e.title) \(e.details) \(e.type.rawValue) \(community(e.communityID)?.name ?? "")", interests: myInterests)
+        Recommender.matches(title: "\(e.title) \(e.type.rawValue) \(community(e.communityID)?.name ?? "")", details: e.details, interests: myInterests)
     }
     /// Only interest communities are recommended (cities and neighborhoods are about places, not topics).
     func matches(community c: Community, interests picked: [Interest]? = nil) -> [Interest] {
         guard c.kind == .interest else { return [] }
-        return Recommender.matches("\(c.name) \(c.details)", interests: picked ?? myInterests)
+        return Recommender.matches(title: c.name, details: c.details, interests: picked ?? myInterests)
     }
     func matches(wanted w: WantedRequest) -> [Interest] {
-        Recommender.matches("\(w.title) \(w.details) \(w.category.rawValue) \(w.organization ?? "")", interests: myInterests)
+        Recommender.matches(title: "\(w.title) \(w.category.rawValue) \(w.organization ?? "")", details: w.details, interests: myInterests)
     }
     func matches(offer o: OfferItem) -> [Interest] {
-        Recommender.matches("\(o.title) \(o.details) \(o.category.rawValue)", interests: myInterests)
+        Recommender.matches(title: "\(o.title) \(o.category.rawValue) \(o.place)", details: o.details, interests: myInterests)
     }
 }
 

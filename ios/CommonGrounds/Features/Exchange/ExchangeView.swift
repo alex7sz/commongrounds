@@ -106,9 +106,9 @@ struct ExchangeView: View {
                                 ForEach(entries) { entry in
                                     switch entry {
                                     case .wanted(let w):
-                                        WantedCard(wantedID: w.id)
+                                        WantedCard(wantedID: w.id, forYou: scope == 0 ? store.matches(wanted: w).first : nil)
                                     case .offer(let o):
-                                        OfferTile(item: o).padding(.horizontal, 16)
+                                        OfferTile(item: o, forYou: scope == 0 ? store.matches(offer: o).first : nil).padding(.horizontal, 16)
                                     }
                                 }
                             }

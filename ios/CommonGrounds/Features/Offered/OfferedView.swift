@@ -4,6 +4,8 @@ import PhotosUI
 struct OfferTile: View {
     @Environment(Store.self) private var store
     let item: OfferItem
+    /// The interest that made this show up high in the list ("For you").
+    var forYou: Interest? = nil
 
     var body: some View {
         let mine = item.ownerID == store.meID
@@ -23,6 +25,7 @@ struct OfferTile: View {
                         }
                         .padding(10)
                     }
+                    .overlay(alignment: .topLeading) { if let forYou { ForYouPill(interest: forYou, onImage: true).padding(10) } }
                     .frame(height: 180).clipped()
                     VStack(alignment: .leading, spacing: 8) {
                         Text(item.title).font(.cardTitle).foregroundStyle(Palette.ink)
