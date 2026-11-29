@@ -171,6 +171,22 @@ def test_email_registration_and_login_hashes_password(client, monkeypatch):
     assert right.status_code == 200
 
 
+def test_email_registration_needs_no_email_confirmation(client, monkeypatch):
+    import dataclasses
+
+    from app.modules.users import router as users_router
+
+    monkeypatch.setattr(
+        users_router, "settings", dataclasses.replace(users_router.settings, dev_login=False, smtp_host=None)
+    )
+    registered = client.post(
+        "/auth/email/register", json={"name": "Cloud Ada", "email": "cloud@example.com", "password": "correct horse"}
+    )
+    assert registered.status_code == 200
+    login = client.post("/auth/email/login", json={"email": "cloud@example.com", "password": "correct horse"})
+    assert login.status_code == 200
+
+
 def test_charity_registration_is_pending_without_demo_code(client, monkeypatch):
     import dataclasses
 
@@ -241,17 +257,15 @@ def _auth(response):
 
 
 def test_badge_needs_email_on_domain_and_website_proof(client, monkeypatch):
-    tokens = _setup(monkeypatch)
+    _setup(monkeypatch)
     r = _register(client, "info@dm-help.example", "https://www.dm-help.example")
     assert r.status_code == 200
     h = _auth(r)
     me = client.get("/me/charity", headers=h).json()
-    # email confirmation alone is not enough
-    client.post("/auth/email/verify", json={"token": tokens[0]})
-    assert client.get("/me/charity", headers=h).json()["verification_status"] == "pending"
+    assert me["verification_status"] == "pending"
     # wrong proof is rejected
     assert client.post("/me/charity/check-website", headers=h).status_code == 422
-    # right proof + confirmed email + domain match = verified
+    # right proof + email on the charity's domain = verified
     from app.modules.users import charity_trust
     monkeypatch.setattr(charity_trust, "fetch_proof", lambda host: f"hello {me['proof_token']}")
     out = client.post("/me/charity/check-website", headers=h).json()
@@ -259,13 +273,12 @@ def test_badge_needs_email_on_domain_and_website_proof(client, monkeypatch):
 
 
 def test_free_mail_never_verifies_even_with_proof(client, monkeypatch):
-    tokens = _setup(monkeypatch, proof=lambda host: "x" * 40)
+    _setup(monkeypatch, proof=lambda host: "x" * 40)
     r = _register(client, "someone@gmail.com", "https://gmail.com", legal="Mail Org")
     h = _auth(r)
     token = client.get("/me/charity", headers=h).json()["proof_token"]
     from app.modules.users import charity_trust
     monkeypatch.setattr(charity_trust, "fetch_proof", lambda host: token)
-    client.post("/auth/email/verify", json={"token": tokens[0]})
     assert client.post("/me/charity/check-website", headers=h).json()["verification_status"] == "pending"
 
 

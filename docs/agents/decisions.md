@@ -3,6 +3,12 @@
 Newest first. Each entry: what was decided, by whom (team = product owner's call, agent = agent's call
 that the team can override), and why. When a decision is reversed, edit or delete its entry.
 
+## 2026-11-29: no email confirmation at signup
+Team: signup (neighbors and charities) no longer sends or requires an email confirmation; accounts work right away, so a
+missing SMTP server cannot block registration. Password reset still sends email and needs `SMTP_*`. The charity badge still
+needs the website proof file and a contact email on the charity's domain, but the email itself is no longer confirmed.
+The "Preview the app without an account" button is removed from the login sheet; the mock session stays reachable only via the `mockSession` launch flag for UI tests.
+
 ## 2026-11-29: events that have passed
 Team: a planned event whose time has passed is only shown to the people who took part (organizer and members).
 Members get "Add photos" in the place of "Join" on its page, so the photos are there when the event is posted.
