@@ -4,7 +4,7 @@ Newest first. Each entry: what was decided, by whom (team = product owner's call
 that the team can override), and why. When a decision is reversed, edit or delete its entry.
 
 ## 2026-11-29: email confirmation only when SMTP is configured
-Signup (neighbors and charities) sends a confirmation email only when `SMTP_HOST` is set; without it accounts work right away
+Signup (neighbors and charities) sends a confirmation email only when `SMTP_HOST` is set and `REQUIRE_EMAIL_VERIFICATION=1` (off by default: the app has no screen for the token, so users would be locked out after logging out); otherwise accounts work right away
 (and a charity's contact email counts as confirmed), so a missing mail server cannot block registration. The hackathon VM cannot
 send mail (outbound port 25 is blocked), so use an SMTP service on port 587 (e.g. Gmail app password, Brevo) via `SMTP_*` and `EMAIL_FROM`.
 Password reset needs `SMTP_*` either way. The "Preview the app without an account" button is removed from the login sheet;

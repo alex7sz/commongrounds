@@ -75,6 +75,10 @@ def _issue_auth_token(session: Session, user: User, kind: str, hours: int) -> st
     return raw
 
 
+def _verification_required() -> bool:
+    return bool(settings.smtp_host and settings.require_email_verification)
+
+
 def _send_auth_email(recipient: str, subject: str, body: str, debug_token: str | None) -> None:
     if not settings.smtp_host:
         if settings.dev_login:
@@ -131,9 +135,9 @@ def register_email(body: EmailRegisterIn, session: Session = Depends(get_session
     email = _email(body.email)
     if _email_user(session, email):
         raise HTTPException(status_code=409, detail="An account with this email already exists")
-    # Confirmation by email only when an email server is configured; without SMTP_HOST accounts work right away.
+    # Confirmation by email only when an email server is configured and REQUIRE_EMAIL_VERIFICATION=1.
     user = User(email=email, password_hash=auth.hash_password(body.password), name=body.name.strip(),
-                email_verified=settings.dev_login or not settings.smtp_host)
+                email_verified=settings.dev_login or not _verification_required())
     session.add(user)
     session.flush()
     if not user.email_verified:
@@ -172,7 +176,7 @@ def register_charity(body: CharityRegisterIn, session: Session = Depends(get_ses
             raise HTTPException(status_code=409, detail="This name or website is too similar to an existing charity")
     demo_verified = settings.dev_login and (body.demo_verify or (settings.charity_demo_code and body.demo_code == settings.charity_demo_code))
     user = User(email=email, password_hash=auth.hash_password(body.password), name=body.name.strip(), account_type="charity",
-                email_verified=settings.dev_login or not settings.smtp_host)
+                email_verified=settings.dev_login or not _verification_required())
     session.add(user)
     session.flush()
     session.add(Charity(
@@ -182,7 +186,7 @@ def register_charity(body: CharityRegisterIn, session: Session = Depends(get_ses
         website_host=host, name_key=key, proof_token=secrets.token_hex(16),
         verification_status="verified" if demo_verified else "pending",
         verified_at=datetime.now(UTC) if demo_verified else None,
-        email_confirmed_at=datetime.now(UTC) if not settings.smtp_host else None,
+        email_confirmed_at=datetime.now(UTC) if not _verification_required() else None,
     ))
     if not user.email_verified:
         raw = _issue_auth_token(session, user, "email_verification", 24)
