@@ -31,6 +31,7 @@
 		6D80FEDD617A4677E73ACB11 /* WantedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62B735D5A4A882DD8FDC79A0 /* WantedView.swift */; };
 		71E2645A05096C7FD82C1BC7 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B04E9FF55ED8E72868C3DB2 /* AppConfig.swift */; };
 		739F0514047D7A09274D110B /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1210FFA2C5DF1374F82327B5 /* Notifications.swift */; };
+		7B85F0DABD229357E3DE8DCC /* WalkthroughUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03B88FEDD825EACD43DFA936 /* WalkthroughUITests.swift */; };
 		7D58F9E008C830D77B8F2A7C /* Geist-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0F85A7EE2D786B3272F32E6C /* Geist-ExtraBold.ttf */; };
 		81DD30AC7107126CD2644E20 /* EventFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29B01629DA23678CB6CE21CE /* EventFormView.swift */; };
 		8AD945E49E6B02C5EDF2998C /* CityBoundaries.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9F72C1D9938F9A84E462DB /* CityBoundaries.swift */; };
@@ -78,6 +79,7 @@
 /* Begin PBXFileReference section */
 		005A7ECCE4FF4C8F294556C8 /* EventsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventsView.swift; sourceTree = "<group>"; };
 		01277A6F789C2916F378B271 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		03B88FEDD825EACD43DFA936 /* WalkthroughUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkthroughUITests.swift; sourceTree = "<group>"; };
 		07E29C94968AF1B189090C45 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		0A8D50BDC6899B0DA84F97D4 /* CommonGroundsTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CommonGroundsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		0F85A7EE2D786B3272F32E6C /* Geist-ExtraBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Geist-ExtraBold.ttf"; sourceTree = "<group>"; };
@@ -285,6 +287,7 @@
 			isa = PBXGroup;
 			children = (
 				401BBC47AA1EBC7351F6FDEE /* FinderCollapseUITests.swift */,
+				03B88FEDD825EACD43DFA936 /* WalkthroughUITests.swift */,
 			);
 			path = CommonGroundsUITests;
 			sourceTree = "<group>";
@@ -479,6 +482,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AC54E4FE4E4DDEF84AFCD7A7 /* FinderCollapseUITests.swift in Sources */,
+				7B85F0DABD229357E3DE8DCC /* WalkthroughUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

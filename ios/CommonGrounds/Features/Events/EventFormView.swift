@@ -13,7 +13,11 @@ struct EventFormView: View {
     /// Nothing is preselected: the organizer picks the kind of event.
     @State private var type: EventType?
     @State private var details = ""
-    @State private var date = Calendar.current.date(byAdding: .day, value: 7, to: Date())!
+    // next week at 18:00: a usual time for a meet-up, not the minute the form was opened
+    @State private var date: Date = {
+        let inAWeek = Calendar.current.date(byAdding: .day, value: 7, to: Date())!
+        return Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: inAWeek) ?? inAWeek
+    }()
     @State private var place = ""
     @State private var coordinate: CLLocationCoordinate2D?
     @State private var limited = false
