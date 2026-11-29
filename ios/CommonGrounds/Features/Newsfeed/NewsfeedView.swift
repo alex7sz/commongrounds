@@ -8,7 +8,12 @@ struct NewsfeedView: View {
 
     /// Your finished events that are not in the feed yet.
     private var postable: [Event] {
-        store.events.filter { $0.organizerID == store.meID && $0.status == .completed && !$0.posted }
+        (store.events + store.exchangePosts).filter { $0.organizerID == store.meID && $0.status == .completed && !$0.posted }
+    }
+
+    /// Your events whose date has passed but that are not marked as done yet. The event page has "Mark as done & post".
+    private var pastDue: [Event] {
+        store.events.filter { $0.organizerID == store.meID && $0.status == .upcoming && $0.date < Date() }
     }
 
     var body: some View {
@@ -17,25 +22,37 @@ struct NewsfeedView: View {
                 ZStack(alignment: .bottomTrailing) {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 18) {
-                            if store.feedPosts.isEmpty {
+                            if store.feedItems.isEmpty {
                                 EmptyState(symbol: "camera.macro", title: "Nothing posted yet",
-                                           message: "Once an event is completed and posted, photos and impact show up here.")
+                                           message: "Once an event is completed and posted, photos and impact show up here. Events that still need people show up here too.")
                             }
-                            ForEach(store.feedPosts) { e in
-                                PostCard(eventID: e.id) { path.append(e.id) }
+                            ForEach(store.feedItems) { e in
+                                if e.posted {
+                                    PostCard(eventID: e.id) { path.append(e.id) }
+                                } else {
+                                    ReminderCard(eventID: e.id) { path.append(e.id) }
+                                }
                             }
                         }
                         .padding(.top, 14).padding(.bottom, 80)
                         .trackScrollOffset()
                     }
                     FABMenu(label: "Post news", hidden: scrolling) {
-                        if postable.isEmpty {
-                            Text("No finished events to post yet")
+                        if postable.isEmpty && pastDue.isEmpty {
+                            Text("Nothing to post yet. Events you organize show up here once they are over.")
                             Button("Go to my events", systemImage: "calendar") { store.tab = .events }
-                        } else {
+                        }
+                        if !postable.isEmpty {
                             Section("Post news about") {
                                 ForEach(postable) { e in
                                     Button(e.title, systemImage: e.type.symbol) { posting = e }
+                                }
+                            }
+                        }
+                        if !pastDue.isEmpty {
+                            Section("Did it happen? Mark as done & post") {
+                                ForEach(pastDue) { e in
+                                    Button(e.title, systemImage: e.type.symbol) { path.append(e.id) }
                                 }
                             }
                         }

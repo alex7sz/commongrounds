@@ -98,6 +98,8 @@ struct PhotoTile: Identifiable, Hashable {
     var url: URL? = nil
     /// A photo picked on this phone (mock mode).
     var uiImage: UIImage? = nil
+    /// The photo's id on the backend (live mode), needed to reorder or delete it.
+    var serverID: String? = nil
     var c1: Color { Palette.gradients[gradientIndex % Palette.gradients.count].0 }
     var c2: Color { Palette.gradients[gradientIndex % Palette.gradients.count].1 }
 }
@@ -120,12 +122,35 @@ struct Event: Identifiable, Hashable {
     var postedAt: Date? = nil
     var photos: [PhotoTile] = []
     var impact: String = ""
+    /// The metric and amount the organizer recorded when posting (the first one), so the post can be edited.
+    var impactSlug: String? = nil
+    var impactAmount: Double? = nil
     var caption: String = ""      // short text, shown in the feed
     var story: String = ""        // long text, shown on the news detail page
     var reactions: [Reaction: Int] = [:]
     var myReactions: Set<Reaction> = []
     var chatID: String
+    /// Most people it takes, the organizer not counted. nil means no limit.
+    var capacity: Int? = nil
+    /// Set while the organizer is calling for more people ("needs people" card in the feed).
+    var reminderAt: Date? = nil
+    var reminderMessage: String = ""
+    /// Set for requests and offers; nil for real events.
+    var exchange: ExchangeKind? = nil
+
+    /// People who joined, the organizer not counted.
+    var joinedCount: Int { attendeeIDs.filter { $0 != organizerID }.count }
+    var spotsLeft: Int? { capacity.map { max(0, $0 - joinedCount) } }
+    var isFull: Bool { spotsLeft == 0 }
+    /// A reminder card is shown only while it is still true: planned, not started, spots left (same rule as the backend).
+    var hasActiveReminder: Bool {
+        guard reminderAt != nil, status == .upcoming, !isFull else { return false }
+        return exchange != nil || date > Date()   // an open request has no start time
+    }
 }
+
+/// A request or an offer that is shown in the newsfeed next to events (not in the Events tab).
+enum ExchangeKind { case need, offer }
 
 /// What a charity or neighbor is searching for (the "Wanted" tab).
 enum WantedCategory: String, CaseIterable, Identifiable {

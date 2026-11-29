@@ -88,6 +88,9 @@ struct APIPost: Decodable {
     let postedAt: Date?
     let caption: String?
     let story: String?
+    let reminderAt: Date?
+    let reminderMessage: String?
+    let spotsLeft: Int?
     let impacts: [APIImpact]
     let reactions: [String: Int]
     let myReactions: [String]
@@ -206,6 +209,35 @@ struct PostCreateBody: Encodable {
 }
 
 struct StatusBody: Encodable { let status: String }
+
+/// A full edit of a planned event. Every field is sent, `nil` as an explicit null, so clearing a capacity works.
+struct EventUpdateBody: Encodable {
+    let name: String
+    let description: String?
+    let startsAt: Date
+    let place: String?
+    let lat: Double?
+    let lon: Double?
+    let type: String
+    let capacity: Int?
+
+    enum CodingKeys: String, CodingKey { case name, description, startsAt, place, lat, lon, type, capacity }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(name, forKey: .name)
+        try c.encode(description, forKey: .description)
+        try c.encode(startsAt, forKey: .startsAt)
+        try c.encode(place, forKey: .place)
+        try c.encode(lat, forKey: .lat)
+        try c.encode(lon, forKey: .lon)
+        try c.encode(type, forKey: .type)
+        try c.encode(capacity, forKey: .capacity)
+    }
+}
+
+struct ReminderBody: Encodable { let message: String? }
+struct PhotoOrderBody: Encodable { let ids: [String] }
 
 struct ImpactBody: Encodable {
     let tag: String

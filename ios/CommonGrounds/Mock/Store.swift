@@ -40,6 +40,9 @@ final class Store {
     /// Explicitly picked communities. Empty = no filter = everything.
     var selected: Set<String> = []
     var events = MockData.events
+    /// Requests and offers in the same shape as events, for the newsfeed (posts and "needs helpers" cards) and the post
+    /// sheet. Live mode only; they never show up in the Events tab.
+    var exchangePosts: [Event] = []
     var wanted = MockData.wanted
     var offers = MockData.offers
     var chats = MockData.chats
@@ -74,7 +77,7 @@ final class Store {
     var me: User { user(meID) }
     func user(_ id: String) -> User { users.first { $0.id == id } ?? User(id: id, name: "Neighbor", tintIndex: 0) }
     func community(_ id: String) -> Community? { communities.first { $0.id == id } }
-    func event(_ id: String) -> Event? { events.first { $0.id == id } }
+    func event(_ id: String) -> Event? { events.first { $0.id == id } ?? exchangePosts.first { $0.id == id } }
     func chat(_ id: String) -> Chat? { chats.first { $0.id == id } }
     func offer(_ id: String) -> OfferItem? { offers.first { $0.id == id } }
     var joinedCommunities: [Community] { joined.compactMap { community($0) } }
@@ -160,6 +163,11 @@ final class Store {
         events.filter { $0.posted && active.contains($0.communityID) }
             .sorted { ($0.postedAt ?? .distantPast) > ($1.postedAt ?? .distantPast) }
     }
+    /// What the newsfeed shows: recaps of posted events and active "needs people" cards, newest first.
+    var feedItems: [Event] {
+        (events + exchangePosts).filter { ($0.posted || $0.hasActiveReminder) && active.contains($0.communityID) }
+            .sorted { ($0.postedAt ?? $0.reminderAt ?? .distantPast) > ($1.postedAt ?? $1.reminderAt ?? .distantPast) }
+    }
 
     private func updateEvent(_ id: String, _ change: (inout Event) -> Void) {
         guard let i = events.firstIndex(where: { $0.id == id }) else { return }
@@ -224,6 +232,30 @@ final class Store {
         }
         show("Posted to the newsfeed")
     }
+    /// Organizer changes an already posted news post: caption, story and the recorded impact are replaced.
+    func updatePost(_ id: String, impact: (slug: String, amount: Double)?, caption: String, story: String) {
+        guard let e = event(id), e.organizerID == meID, e.posted else { return }
+        let caption = caption.trimmingCharacters(in: .whitespacesAndNewlines)
+        let story = story.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isLive {
+            let body = PublishBody(caption: caption.isEmpty ? nil : caption, story: story.isEmpty ? nil : story,
+                                   impacts: impact.map { [ImpactBody(tag: $0.slug, amount: $0.amount)] } ?? [])
+            perform("Post updated") { let _: APIPost = try await $0.request("/events/\(id)/post", method: "PATCH", body: body) }
+            return
+        }
+        let label = impact.flatMap { i in impactTags.first { $0.slug == i.slug }.map { "\(i.amount.formatted()) \($0.unit)" } }
+        updateEvent(id) {
+            $0.caption = caption
+            $0.story = story
+            if let impact {
+                $0.impact = label ?? $0.impact
+                $0.impactSlug = impact.slug; $0.impactAmount = impact.amount
+            } else if $0.impactSlug != nil {
+                $0.impact = ""; $0.impactSlug = nil; $0.impactAmount = nil
+            }
+        }
+        show("Post updated")
+    }
     func addPhotos(_ id: String, images: [UIImage]) {
         guard let e = event(id), !images.isEmpty else { return }
         guard e.attendeeIDs.contains(meID) else { show("Only people who joined this event can add photos"); return }
@@ -251,31 +283,108 @@ final class Store {
         // Shown right away (above), then confirmed by the backend.
         if isLive { perform { try await $0.send("/events/\(id)/reactions/\(r.apiValue)", method: wasMine ? "DELETE" : "PUT") } }
     }
-    func createEvent(title: String, communityID: String, type: EventType, date: Date, place: String, details: String) {
+    /// `coordinate`: the picked meeting point (nil: next to the community's center). `images` are uploaded
+    /// right after the event exists. `capacity` nil means no limit.
+    func createEvent(title: String, communityID: String, type: EventType, date: Date, place: String, details: String,
+                     coordinate: CLLocationCoordinate2D? = nil, capacity: Int? = nil, images: [UIImage] = []) {
+        let comm = community(communityID)
+        let point = coordinate ?? CLLocationCoordinate2D(latitude: (comm?.latitude ?? 48.137) + 0.002,
+                                                          longitude: (comm?.longitude ?? 11.575) + 0.002)
         if isLive {
-            // TODO(location): no map pin in the form yet; the event sits next to the community's center.
-            let comm = community(communityID)
             let body = PostCreateBody(kind: "event", name: title, description: details.isEmpty ? nil : details, startsAt: date,
                                       place: place.isEmpty ? nil : place,
-                                      lat: comm.map { $0.latitude + 0.002 }, lon: comm.map { $0.longitude + 0.002 },
-                                      type: type.apiValue)
+                                      lat: point.latitude, lon: point.longitude,
+                                      type: type.apiValue, capacity: capacity)
             perform("Event created") {
-                let _: APIPost = try await $0.request("/communities/\(self.serverID(community: communityID))/events", method: "POST", body: body)
+                let created: APIPost = try await $0.request("/communities/\(self.serverID(community: communityID))/events", method: "POST", body: body)
+                if !images.isEmpty { try await self.uploadPhotos(images, to: created.id, api: $0) }
             }
             return
         }
         let id = "e-" + UUID().uuidString.prefix(6)
-        let comm = community(communityID)
         let chatID = "chat-" + id
-        events.append(Event(id: id, title: title, details: details.isEmpty ? "Join us, everyone is welcome!" : details,
-                            communityID: communityID, organizerID: meID, date: date,
-                            place: place.isEmpty ? "To be announced" : place,
-                            latitude: (comm?.latitude ?? 48.137) + 0.002, longitude: (comm?.longitude ?? 11.575) + 0.002,
-                            type: type, attendeeIDs: [meID], chatID: chatID))
+        var event = Event(id: id, title: title, details: details.isEmpty ? "Join us, everyone is welcome!" : details,
+                          communityID: communityID, organizerID: meID, date: date,
+                          place: place.isEmpty ? "To be announced" : place,
+                          latitude: point.latitude, longitude: point.longitude,
+                          type: type, attendeeIDs: [meID], chatID: chatID)
+        event.capacity = capacity
+        event.photos = images.enumerated().map { PhotoTile(symbol: "photo", gradientIndex: $0.offset, uiImage: $0.element) }
+        events.append(event)
         chats.insert(Chat(id: chatID, title: title, subtitle: "Event chat", kind: .event, communityID: communityID, memberIDs: [meID],
                           messages: [Message(senderID: meID, text: "Welcome! Use this chat to coordinate. 👋", date: Date())],
                           symbol: type.symbol, tint: type.gradient.0, originID: id), at: 0)
         show("Event created")
+    }
+
+    /// Organizer edits a planned event. The form always sends every field, so `capacity: nil` clears the limit.
+    func updateEventDetails(_ id: String, title: String, type: EventType, date: Date, place: String, details: String,
+                            coordinate: CLLocationCoordinate2D?, capacity: Int?) {
+        guard let e = event(id), e.organizerID == meID, e.status == .upcoming else { return }
+        if let capacity, capacity < e.joinedCount { show("\(e.joinedCount) people already joined"); return }
+        if isLive {
+            let point = coordinate ?? CLLocationCoordinate2D(latitude: e.latitude, longitude: e.longitude)
+            let body = EventUpdateBody(name: title, description: details.isEmpty ? nil : details, startsAt: date,
+                                       place: place.isEmpty ? nil : place, lat: point.latitude, lon: point.longitude,
+                                       type: type.apiValue, capacity: capacity)
+            perform("Event updated") { let _: APIPost = try await $0.request("/events/\(id)", method: "PATCH", body: body) }
+            return
+        }
+        updateEvent(id) {
+            $0.title = title; $0.type = type; $0.date = date; $0.details = details
+            $0.place = place.isEmpty ? "To be announced" : place
+            if let coordinate { $0.latitude = coordinate.latitude; $0.longitude = coordinate.longitude }
+            $0.capacity = capacity
+        }
+        show("Event updated")
+    }
+
+    /// Organizer calls for more people: the event shows as a card in the community newsfeed (once per 24 hours).
+    func sendReminder(_ id: String, message: String) {
+        guard let e = event(id), e.organizerID == meID, e.status == .upcoming, !e.isFull else { return }
+        let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isLive {
+            perform("Reminder sent to the community") {
+                let _: APIPost = try await $0.request("/events/\(id)/reminder", method: "POST",
+                                                      body: ReminderBody(message: text.isEmpty ? nil : text))
+            }
+            return
+        }
+        if let at = e.reminderAt, Date().timeIntervalSince(at) < 24 * 3600 { show("You already sent a reminder today"); return }
+        updateEvent(id) { $0.reminderAt = Date(); $0.reminderMessage = text }
+        show("Reminder sent to the community")
+    }
+
+    /// Organizer: keeps `keep` in this order (the first is the cover), removes the other existing photos, then adds `images`.
+    func updateEventPhotos(_ id: String, keep: [PhotoTile], images: [UIImage]) {
+        guard let e = event(id), e.organizerID == meID else { return }
+        let keepIDs = Set(keep.map(\.id))
+        let removed = e.photos.filter { !keepIDs.contains($0.id) }
+        let changedOrder = keep.map(\.id) != e.photos.map(\.id).filter(keepIDs.contains)
+        if isLive {
+            guard !removed.isEmpty || changedOrder || !images.isEmpty else { return }
+            let removedIDs = removed.compactMap(\.serverID)
+            let order = keep.compactMap(\.serverID)
+            perform { api in
+                for photoID in removedIDs { try await api.send("/photos/\(photoID)", method: "DELETE") }
+                if changedOrder && !order.isEmpty {
+                    try await api.send("/events/\(id)/photos/order", method: "PUT", body: PhotoOrderBody(ids: order))
+                }
+                if !images.isEmpty { try await self.uploadPhotos(images, to: id, api: api) }
+            }
+            return
+        }
+        let added = images.enumerated().map { PhotoTile(symbol: "photo", gradientIndex: keep.count + $0.offset, uiImage: $0.element) }
+        updateEvent(id) { $0.photos = keep + added }
+    }
+
+    func clearReminder(_ id: String) {
+        if isLive {
+            perform("Reminder removed") { try await $0.send("/events/\(id)/reminder", method: "DELETE") }
+            return
+        }
+        updateEvent(id) { $0.reminderAt = nil; $0.reminderMessage = "" }
+        show("Reminder removed")
     }
 
     // MARK: Wanted
@@ -374,7 +483,13 @@ final class Store {
     }
 
     func markFulfilled(_ id: String) {
-        if isLive { show("Closing requests isn't available on the server yet"); return }
+        if isLive {
+            guard wanted.first(where: { $0.id == id })?.requesterID == meID else { return }
+            perform("Marked as fulfilled. You can post it with Post news in the newsfeed.") {
+                let _: APIPost = try await $0.request("/events/\(id)/status", method: "PATCH", body: StatusBody(status: "done"))
+            }
+            return
+        }
         guard let i = wanted.firstIndex(where: { $0.id == id }), wanted[i].requesterID == meID else { return }
         wanted[i].closed = true
         show("Marked as fulfilled. Thank you!")
@@ -411,7 +526,13 @@ final class Store {
     func confirmHandOver(chatID: String) {
         guard let c = chat(chatID), let oid = c.offerID, let asker = c.askerID,
               let i = offers.firstIndex(where: { $0.id == oid }), offers[i].ownerID == meID else { return }
-        if isLive { show("Marking offers as given away isn't available on the server yet"); return }
+        if isLive {
+            let oid = offers[i].id
+            perform("Marked as given away. You can post it with Post news in the newsfeed.") {
+                let _: APIPost = try await $0.request("/events/\(oid)/status", method: "PATCH", body: StatusBody(status: "done"))
+            }
+            return
+        }
         offers[i].givenToID = asker
         offers[i].interestedIDs.removeAll { $0 == asker }
         updateChat(chatID) { $0.messages.append(Message(senderID: meID, text: "Handed over ✓ Enjoy it!", date: Date())) }
