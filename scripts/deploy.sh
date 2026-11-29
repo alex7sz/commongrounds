@@ -30,7 +30,13 @@ gcloud run jobs update migrate --project=$PROJECT --region=$REGION --image="$MIG
 gcloud run jobs execute migrate --project=$PROJECT --region=$REGION --wait
 
 echo "==> Deploying api"
-gcloud run deploy api --project=$PROJECT --region=$REGION --image="$API_IMAGE"
+# Optional email server: with SMTP_HOST (+ SMTP_USERNAME, SMTP_PASSWORD, EMAIL_FROM) in the environment the service
+# sends confirmation and reset mails. Without it signup works without email. "^@^" lets values contain commas and spaces.
+MAIL_ARGS=()
+if [[ -n "${SMTP_HOST:-}" ]]; then
+  MAIL_ARGS=(--update-env-vars "^@^SMTP_HOST=$SMTP_HOST@SMTP_PORT=${SMTP_PORT:-587}@SMTP_USERNAME=${SMTP_USERNAME:-}@SMTP_PASSWORD=${SMTP_PASSWORD:-}@EMAIL_FROM=${EMAIL_FROM:-}")
+fi
+gcloud run deploy api --project=$PROJECT --region=$REGION --image="$API_IMAGE" ${MAIL_ARGS[@]+"${MAIL_ARGS[@]}"}
 
 echo "==> Health check"
 curl -fsS "$(gcloud run services describe api --project=$PROJECT --region=$REGION --format='value(status.url)')/health"

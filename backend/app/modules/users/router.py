@@ -131,10 +131,15 @@ def register_email(body: EmailRegisterIn, session: Session = Depends(get_session
     email = _email(body.email)
     if _email_user(session, email):
         raise HTTPException(status_code=409, detail="An account with this email already exists")
-    # No email confirmation at signup: the account works right away.
-    user = User(email=email, password_hash=auth.hash_password(body.password), name=body.name.strip(), email_verified=True)
+    # Confirmation by email only when an email server is configured; without SMTP_HOST accounts work right away.
+    user = User(email=email, password_hash=auth.hash_password(body.password), name=body.name.strip(),
+                email_verified=settings.dev_login or not settings.smtp_host)
     session.add(user)
     session.flush()
+    if not user.email_verified:
+        raw = _issue_auth_token(session, user, "email_verification", 24)
+        _send_auth_email(email, "Verify your Common Ground email",
+                         f"Use this verification token in Common Ground:\n\n{raw}\n", raw)
     session.commit()
     session.refresh(user)
     return _token(user)
@@ -167,7 +172,7 @@ def register_charity(body: CharityRegisterIn, session: Session = Depends(get_ses
             raise HTTPException(status_code=409, detail="This name or website is too similar to an existing charity")
     demo_verified = settings.dev_login and (body.demo_verify or (settings.charity_demo_code and body.demo_code == settings.charity_demo_code))
     user = User(email=email, password_hash=auth.hash_password(body.password), name=body.name.strip(), account_type="charity",
-                email_verified=True)
+                email_verified=settings.dev_login or not settings.smtp_host)
     session.add(user)
     session.flush()
     session.add(Charity(
@@ -177,8 +182,12 @@ def register_charity(body: CharityRegisterIn, session: Session = Depends(get_ses
         website_host=host, name_key=key, proof_token=secrets.token_hex(16),
         verification_status="verified" if demo_verified else "pending",
         verified_at=datetime.now(UTC) if demo_verified else None,
-        email_confirmed_at=datetime.now(UTC),
+        email_confirmed_at=datetime.now(UTC) if not settings.smtp_host else None,
     ))
+    if not user.email_verified:
+        raw = _issue_auth_token(session, user, "email_verification", 24)
+        _send_auth_email(email, "Verify your Common Ground charity account",
+                         f"Use this verification token in Common Ground:\n\n{raw}\n", raw)
     session.commit()
     session.refresh(user)
     return _token(user)
