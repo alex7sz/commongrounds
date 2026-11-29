@@ -58,7 +58,7 @@ struct LoginView: View {
             }
         }
         .sheet(isPresented: $showEmail) {
-            EmailAuthView(onSubmit: { try await submitEmail($0) }, onPreview: emailPreviewSignIn)
+            EmailAuthView(onSubmit: { try await submitEmail($0) })
         }
     }
 
@@ -126,11 +126,6 @@ struct LoginView: View {
         } else { try await auth.signIn(email: form.email, password: form.password) }
         showEmail = false
     }
-
-    private func emailPreviewSignIn() {
-        showEmail = false; loading = true
-        Task { try? await Task.sleep(for: .seconds(0.4)); loading = false; store.emailPreviewSession = true }
-    }
 }
 
 struct EmailAuthForm {
@@ -141,7 +136,6 @@ struct EmailAuthForm {
 struct EmailAuthView: View {
     @Environment(\.dismiss) private var dismiss
     let onSubmit: (EmailAuthForm) async throws -> Void
-    let onPreview: () -> Void
     @State private var signUp = false; @State private var charity = false
     @State private var name = ""; @State private var email = ""; @State private var password = ""
     @State private var legalName = ""; @State private var websiteURL = "https://"; @State private var donationURL = "https://"
@@ -174,8 +168,6 @@ struct EmailAuthView: View {
                     }
                     if let error { ErrorBanner(text: error) }
                     PrimaryButton(title: signUp ? "Create account" : "Log in") { submit() }.padding(.top, 6).disabled(busy)
-                    Button("Preview the app without an account") { onPreview() }.font(.app(13, .semibold))
-                        .foregroundStyle(Palette.primary).frame(maxWidth: .infinity).padding(.top, 2)
                 }.padding(20)
             }.background(Palette.cream).navigationTitle("").navigationBarTitleDisplayMode(.inline)
             .toolbar { CloseToolbarButton { dismiss() } }
