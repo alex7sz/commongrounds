@@ -4,7 +4,10 @@ import PhotosUI
 
 // MARK: - Profile (hero card on top, prompt-style sections below)
 
+/// Your own profile, or (with `viewing`) the profile of another person: same page, without the things only you can do.
 struct ProfileView: View {
+    var viewing: String? = nil
+    @Environment(\.dismiss) private var dismiss
     @Environment(Store.self) private var store
     @Environment(AuthStore.self) private var auth
     @Environment(NotificationSettings.self) private var notificationSettings
@@ -12,14 +15,20 @@ struct ProfileView: View {
     @State private var managing: Community?
     @State private var verifyingCharity = false
 
-    private func close() { withAnimation(.snappy(duration: 0.3)) { store.showProfile = false } }
+    private var isMe: Bool { viewing == nil || viewing == store.meID }
+    private var uid: String { isMe ? store.meID : (viewing ?? store.meID) }
+    private var person: User { isMe ? store.me : store.user(uid) }
 
-    private var eventsJoined: Int { store.events.filter { $0.attendeeIDs.contains(store.meID) }.count }
-    private var organized: Int { store.events.filter { $0.organizerID == store.meID }.count }
-    private var posts: Int { store.events.filter { $0.organizerID == store.meID && $0.posted }.count }
-    private var helped: Int { store.wanted.filter { $0.helperIDs.contains(store.meID) }.count }
-    private var requests: Int { store.wanted.filter { $0.requesterID == store.meID }.count }
-    private var offered: Int { store.offers.filter { $0.ownerID == store.meID }.count }
+    private func close() {
+        if isMe { withAnimation(.snappy(duration: 0.3)) { store.showProfile = false } } else { dismiss() }
+    }
+
+    private var eventsJoined: Int { store.events.filter { $0.attendeeIDs.contains(uid) }.count }
+    private var organized: Int { store.events.filter { $0.organizerID == uid }.count }
+    private var posts: Int { store.events.filter { $0.organizerID == uid && $0.posted }.count }
+    private var helped: Int { store.wanted.filter { $0.helperIDs.contains(uid) }.count }
+    private var requests: Int { store.wanted.filter { $0.requesterID == uid }.count }
+    private var offered: Int { store.offers.filter { $0.ownerID == uid }.count }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -29,11 +38,15 @@ struct ProfileView: View {
                     VStack(alignment: .leading, spacing: 26) {
                         identity
                         statStrip
-                        if !store.bio.isEmpty { aboutSection }
-                        communitiesSection
-                        activitySection
-                        notificationsSection
-                        signOut
+                        if isMe {
+                            if !store.bio.isEmpty { aboutSection }
+                            communitiesSection
+                            activitySection
+                            notificationsSection
+                            signOut
+                        } else {
+                            messageButton
+                        }
                     }
                     .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 40)
                 }
@@ -49,15 +62,17 @@ struct ProfileView: View {
             .buttonStyle(.plain).accessibilityLabel("Back")
             .padding(.leading, 16).padding(.top, 6)
 
-            Button { withAnimation(.snappy(duration: 0.3)) { store.showEditProfile = true } } label: {
-                Image(systemName: "square.and.pencil").font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.ink)
-                    .frame(width: 40, height: 40).background(Palette.surface, in: Circle())
-                    .overlay(Circle().stroke(Palette.line, lineWidth: 1))
-                    .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
+            if isMe {
+                Button { withAnimation(.snappy(duration: 0.3)) { store.showEditProfile = true } } label: {
+                    Image(systemName: "square.and.pencil").font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.ink)
+                        .frame(width: 40, height: 40).background(Palette.surface, in: Circle())
+                        .overlay(Circle().stroke(Palette.line, lineWidth: 1))
+                        .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
+                }
+                .buttonStyle(.plain).accessibilityLabel("Edit profile")
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, 16).padding(.top, 6)
             }
-            .buttonStyle(.plain).accessibilityLabel("Edit profile")
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(.trailing, 16).padding(.top, 6)
         }
         .background(Palette.cream.ignoresSafeArea())
         .sheet(isPresented: $showFinder) { CommunityFinderView() }
@@ -68,11 +83,11 @@ struct ProfileView: View {
 
     private var hero: some View {
         Group {
-            if let photo = store.profileImage {
+            if let photo = (isMe ? store.profileImage : nil) ?? person.avatarImage {
                 Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill()).clipShape(Circle())
             } else {
-                Text(store.me.initials).font(.app(50, .heavy)).foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.primary.gradient, in: Circle())
+                Text(person.initials).font(.app(50, .heavy)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background((isMe ? Palette.primary : person.tint).gradient, in: Circle())
             }
         }
         .frame(width: 144, height: 144)
@@ -84,8 +99,8 @@ struct ProfileView: View {
 
     private var identity: some View {
         VStack(spacing: 8) {
-            Text(store.me.name).font(.screenTitle).foregroundStyle(Palette.ink)
-            if let charity = store.charityProfile { charityBadge(charity) }
+            Text(person.name).font(.screenTitle).foregroundStyle(Palette.ink)
+            if isMe, let charity = store.charityProfile { charityBadge(charity) }
         }
         .frame(maxWidth: .infinity)
     }
@@ -229,6 +244,13 @@ struct ProfileView: View {
                     .font(.app(12)).foregroundStyle(Palette.muted)
             }
             .padding(16).card(radius: 16)
+        }
+    }
+
+    private var messageButton: some View {
+        PrimaryButton(title: "Message", symbol: "bubble.left.fill") {
+            dismiss()
+            store.openDirectChat(with: uid)
         }
     }
 

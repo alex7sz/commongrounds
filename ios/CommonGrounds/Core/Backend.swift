@@ -255,7 +255,8 @@ extension Store {
                             category: WantedCategory(api: p.type) ?? .care, requesterID: p.organizerId ?? "",
                             communityID: communityID,
                             when: p.startsAt.map { "\($0.dayLabel) · \($0.timeLabel)" } ?? "Flexible",
-                            helperIDs: helpers, needed: p.capacity ?? max(1, helpers.count), chatID: p.chatId ?? "")
+                            helperIDs: helpers, needed: p.capacity ?? max(1, helpers.count), chatID: p.chatId ?? "",
+                            photos: photoTiles(p.photos, seed: 0))
     }
 
     private func offer(from p: APIPost, communityID: String) -> OfferItem {
@@ -454,6 +455,6 @@ extension Store {
     }
 
     func photoTiles(_ photos: [APIPhoto], seed: Int) -> [PhotoTile] {
-        photos.enumerated().map { i, p in PhotoTile(symbol: "photo", gradientIndex: seed + i, url: p.url, serverID: p.id) }
+        photos.enumerated().map { i, p in PhotoTile(symbol: "photo", gradientIndex: seed + i, url: p.url, serverID: p.id, uploaderID: p.uploadedBy) }
     }
 }

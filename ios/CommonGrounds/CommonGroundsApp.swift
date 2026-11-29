@@ -24,6 +24,10 @@ struct RootView: View {
     @Environment(Store.self) private var store
 
     private var isSignedIn: Bool { auth.isLoggedIn || store.emailPreviewSession }
+    #if DEBUG
+    private struct DebugUser: Identifiable { let id: String }
+    @State private var debugProfile: DebugUser?
+    #endif
 
     var body: some View {
         @Bindable var store = store
@@ -73,6 +77,15 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $store.showEditProfile) { EditProfileView() }
+        #if DEBUG
+        // `-openUserProfile <user id>` opens the profile of another person (simulator checks)
+        .sheet(item: $debugProfile) { ProfileView(viewing: $0.id) }
+        .task {
+            guard let id = UserDefaults.standard.string(forKey: "openUserProfile") else { return }
+            try? await Task.sleep(for: .seconds(12))
+            debugProfile = DebugUser(id: id)
+        }
+        #endif
         .animation(.spring(duration: 0.35), value: store.toast)
         .animation(.easeInOut(duration: 0.3), value: isSignedIn)
         .animation(.easeInOut(duration: 0.3), value: store.onboardingPending)
@@ -86,6 +99,8 @@ struct RootView: View {
             if UserDefaults.standard.bool(forKey: "openProfile") { store.showProfile = true }
             // `-startTab events|exchange|messages` opens that tab
             if let t = UserDefaults.standard.string(forKey: "startTab") {
+                // after a `-devLogin` the sign-in resets the tab, so wait for it
+                if UserDefaults.standard.string(forKey: "devLogin") != nil { try? await Task.sleep(for: .seconds(4)) }
                 store.tab = ["events": .events, "exchange": .exchange, "messages": .messages][t] ?? .feed
             }
             if UserDefaults.standard.bool(forKey: "openEditProfile") { store.showEditProfile = true }

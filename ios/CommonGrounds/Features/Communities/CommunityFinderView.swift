@@ -232,7 +232,7 @@ struct CommunityFinderView: View {
                     Annotation("", coordinate: center(of: pts), anchor: .center) {
                         Text(c.name).font(.app(11, .bold)).foregroundStyle(Palette.primary)
                             .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(.white.opacity(0.92), in: Capsule())
+                            .background(Palette.surface.opacity(0.94), in: Capsule())
                             .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
                     }
                 }
@@ -250,7 +250,7 @@ struct CommunityFinderView: View {
                 Annotation("", coordinate: labelPosition(c), anchor: .center) {
                     Text(c.name).font(.app(11, .bold)).foregroundStyle(Palette.primary)
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(.white.opacity(0.92), in: Capsule())
+                        .background(Palette.surface.opacity(0.94), in: Capsule())
                         .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
                 }
             }

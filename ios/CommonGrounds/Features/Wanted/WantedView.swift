@@ -19,7 +19,7 @@ struct WantedCard: View {
                         if let org = s.organization {
                             OrgLogo(name: org, size: 44)
                         } else {
-                            AvatarView(user: store.user(s.requesterID), size: 44)
+                            AvatarView(user: store.user(s.requesterID), size: 44).opensProfile(s.requesterID)
                         }
                         Text(s.organization ?? (mine ? "You" : store.user(s.requesterID).name))
                             .font(.app(14, .semibold)).foregroundStyle(Palette.ink).lineLimit(2)
@@ -29,6 +29,10 @@ struct WantedCard: View {
                             if s.isFulfilled { Pill(text: "Fulfilled", symbol: "checkmark.seal.fill", tint: Palette.primary) }
                             s.category.pill
                         }
+                    }
+                    if let cover = s.photos.first {
+                        PhotoTileView(tile: cover).frame(height: 150)
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.compact, style: .continuous))
                     }
                     Text(s.title).font(.cardTitle).foregroundStyle(Palette.ink)
 
@@ -82,6 +86,20 @@ struct WantedCard: View {
     }
 }
 
+/// The pictures of a request, swipeable.
+struct PhotoGallery: View {
+    let photos: [PhotoTile]
+    @State private var page = 0
+    var body: some View {
+        TabView(selection: $page) {
+            ForEach(Array(photos.enumerated()), id: \.element.id) { i, tile in PhotoTileView(tile: tile).tag(i) }
+        }
+        .tabViewStyle(.page(indexDisplayMode: photos.count > 1 ? .automatic : .never))
+        .frame(height: 220)
+        .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+    }
+}
+
 struct WantedDetailView: View {
     @Environment(Store.self) private var store
     let wantedID: String
@@ -108,6 +126,7 @@ struct WantedDetailView: View {
                 }
             } content: {
                     VStack(alignment: .leading, spacing: 18) {
+                        if !s.photos.isEmpty { PhotoGallery(photos: s.photos) }
                         Text(s.title).font(.screenTitle).foregroundStyle(Palette.ink)
 
                         VStack(alignment: .leading, spacing: 10) {
@@ -135,7 +154,7 @@ struct WantedDetailView: View {
                                     HStack(spacing: 14) {
                                         ForEach(s.helperIDs, id: \.self) { id in
                                             VStack(spacing: 4) {
-                                                AvatarView(user: store.user(id), size: 48)
+                                                AvatarView(user: store.user(id), size: 48).opensProfile(id)
                                                 Text(store.user(id).firstName).font(.app(12)).foregroundStyle(Palette.muted)
                                             }
                                         }
@@ -163,7 +182,7 @@ struct WantedDetailView: View {
                                     Text("Offers to confirm").font(.sectionTitle).foregroundStyle(Palette.ink)
                                     ForEach(s.pendingHelperIDs, id: \.self) { id in
                                         HStack(spacing: 12) {
-                                            AvatarView(user: store.user(id), size: 40)
+                                            AvatarView(user: store.user(id), size: 40).opensProfile(id)
                                             Text(store.user(id).name).font(.app(15, .semibold)).foregroundStyle(Palette.ink)
                                             Spacer()
                                             Button { store.presentChat("chat-\(s.id)-\(id)") } label: {
@@ -196,7 +215,7 @@ struct WantedDetailView: View {
                                 if i > 0 { Rectangle().fill(Palette.line).frame(height: 1).padding(.leading, 62) }
                                 NavigationLink(value: OfferRef(id: o.id)) {
                                     HStack(spacing: 12) {
-                                        AvatarView(user: store.user(o.ownerID), size: 38)
+                                        AvatarView(user: store.user(o.ownerID), size: 38).opensProfile(o.ownerID)
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(o.title).font(.app(15, .semibold)).foregroundStyle(Palette.ink).lineLimit(1)
                                             Text("\(store.user(o.ownerID).firstName) · \(o.distance)").font(.app(12)).foregroundStyle(Palette.muted)
@@ -365,6 +384,9 @@ struct CreateWantedView: View {
     @State private var needed = 5
     @State private var custom: [String?] = Array(repeating: nil, count: 4)   // nil = category default
     @State private var pickingSlot: Int? = nil
+    /// Pictures as they will be saved (first = cover), plus new ones picked here.
+    @State private var kept: [PhotoTile] = []
+    @State private var images: [UIImage] = []
     @FocusState private var titleFocused: Bool
 
     private var canPost: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -396,6 +418,8 @@ struct CreateWantedView: View {
                     FieldLabel(title: "Progress emojis") { emojiPicker }
 
                     DescriptionBox(placeholder: "Describe what you need: quantity, condition, what NOT to bring …", text: $details)
+
+                    PhotoEditor(kept: $kept, images: $images)
                 }
                 .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 24)
             }
@@ -406,18 +430,27 @@ struct CreateWantedView: View {
         .createBottomBar(editingID == nil ? "Post request" : "Save changes", symbol: editingID == nil ? "paperplane.fill" : "checkmark", enabled: canPost) {
             let t = title.trimmingCharacters(in: .whitespaces)
             if let editingID {
-                store.updateWanted(editingID, title: t, details: details, category: category, communityID: communityID,
-                                  when: when, place: place, organization: organization.isEmpty ? nil : organization, needed: needed, emojis: chosenEmojis)
+                // on the server only the pictures can be changed so far: don't show "not available" for an untouched text
+                let s = store.wanted.first { $0.id == editingID }
+                let textChanged = s.map { $0.title != t || $0.details != details || $0.category != category || $0.communityID != communityID
+                    || $0.when != when || $0.place != place || $0.organization != (organization.isEmpty ? nil : organization)
+                    || $0.needed != needed || $0.emojis != chosenEmojis } ?? true
+                if !store.isLive || textChanged {
+                    store.updateWanted(editingID, title: t, details: details, category: category, communityID: communityID,
+                                      when: when, place: place, organization: organization.isEmpty ? nil : organization, needed: needed, emojis: chosenEmojis)
+                }
+                store.updateWantedPhotos(editingID, keep: kept, images: images)
             } else {
                 store.createWanted(title: t, details: details, category: category, communityID: communityID,
-                                  when: when, place: place, organization: organization.isEmpty ? nil : organization, needed: needed, emojis: chosenEmojis)
+                                  when: when, place: place, organization: organization.isEmpty ? nil : organization, needed: needed, emojis: chosenEmojis,
+                                  photos: images)
             }
             dismiss()
         }
         .onAppear {
             if let id = editingID, let s = store.wanted.first(where: { $0.id == id }), title.isEmpty {
                 title = s.title; details = s.details; category = s.category; communityID = s.communityID
-                when = s.when; place = s.place; organization = s.organization ?? ""; needed = s.needed
+                when = s.when; place = s.place; organization = s.organization ?? ""; needed = s.needed; kept = s.photos
                 if let e = s.emojis, e.count == 4 { custom = e }
             } else if communityID.isEmpty {
                 communityID = store.active.first ?? store.joined.first ?? ""

@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "avatar-murat.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

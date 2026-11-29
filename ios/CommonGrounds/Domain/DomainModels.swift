@@ -12,6 +12,8 @@ struct User: Identifiable, Hashable {
         name.split(separator: " ").prefix(2).compactMap { $0.first }.map(String.init).joined()
     }
     var firstName: String { String(name.split(separator: " ").first ?? "") }
+    /// The bundled profile picture of the demo people, found by first name ("avatar-lena"). nil for everyone else.
+    var avatarImage: UIImage? { UIImage(named: "avatar-" + firstName.lowercased()) }
 }
 
 enum CommunityKind: String, CaseIterable, Identifiable {
@@ -100,6 +102,10 @@ struct PhotoTile: Identifiable, Hashable {
     var uiImage: UIImage? = nil
     /// The photo's id on the backend (live mode), needed to reorder or delete it.
     var serverID: String? = nil
+    /// Who added the photo.
+    var uploaderID: String? = nil
+    /// Stays the same when the events are loaded again (`id` is new every time), so saved photos can be matched.
+    var key: String { serverID ?? id.uuidString }
     var c1: Color { Palette.gradients[gradientIndex % Palette.gradients.count].0 }
     var c2: Color { Palette.gradients[gradientIndex % Palette.gradients.count].1 }
 }
@@ -229,6 +235,7 @@ struct WantedRequest: Identifiable, Hashable {
     var pendingHelperIDs: [String] = []   // offered to help, chat open, not yet confirmed
     var organization: String? = nil   // charity that is searching, if any
     var place: String = ""            // where to drop things off
+    var photos: [PhotoTile] = []      // pictures of what is needed, first = cover
 }
 
 /// Same categories as the Wanted tab, so offers and requests can be matched one to one.

@@ -9,6 +9,9 @@ struct AvatarView: View {
             if user.id == store.meID, let photo = store.profileImage {
                 Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill()).clipShape(Circle())
                     .frame(width: size, height: size)
+            } else if let image = user.avatarImage {
+                Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).clipShape(Circle())
+                    .frame(width: size, height: size)
             } else {
                 Text(user.initials)
                     .font(.app(size * 0.38, .semibold))
@@ -288,12 +291,22 @@ struct ToastView: View {
     let text: String
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.sun)
-            Text(text).font(.app(14, .semibold)).foregroundStyle(Palette.cream)
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.primary)
+            Text(text).font(.app(14, .semibold)).foregroundStyle(Palette.ink)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(Palette.ink, in: Capsule())
-        .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
+        .background(Palette.surface, in: Capsule())
+        .overlay(Capsule().stroke(Palette.line, lineWidth: 1))
+        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+    }
+}
+
+extension View {
+    /// A small label on top of a photo, in the app's colours (light in light mode, dark in dark mode).
+    func photoBadge() -> some View {
+        self.foregroundStyle(Palette.ink)
+            .background(Palette.surface.opacity(0.94), in: Capsule())
+            .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
     }
 }
 
@@ -614,8 +627,11 @@ struct PersonRow: View {
     var onMessage: (() -> Void)? = nil
     var body: some View {
         HStack(spacing: 10) {
-            AvatarView(user: user, size: 26)
-            Text("\(label) \(user.name)").font(.app(15)).foregroundStyle(Palette.ink)
+            HStack(spacing: 10) {
+                AvatarView(user: user, size: 26)
+                Text("\(label) \(user.name)").font(.app(15)).foregroundStyle(Palette.ink)
+            }
+            .opensProfile(user.id)
             if let onMessage {
                 Spacer()
                 Button(action: onMessage) {

@@ -93,9 +93,9 @@ struct EventFormView: View {
             if images.count < 5 {
                 PhotosPicker(selection: $picked, maxSelectionCount: 5 - images.count, matching: .images) {
                     Label(kept.isEmpty && images.isEmpty ? "Add photos" : "Add more", systemImage: "camera.fill")
-                        .font(.app(14, .bold)).foregroundStyle(.white)
+                        .font(.app(14, .bold))
                         .padding(.horizontal, 14).padding(.vertical, 9)
-                        .background(Color.black.opacity(0.6), in: Capsule())
+                        .photoBadge()
                 }
                 .buttonStyle(.plain)
                 .padding(12)
