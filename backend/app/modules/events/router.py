@@ -39,7 +39,7 @@ _COLUMNS = """
     ST_Y(e.location::geometry) AS lat, ST_X(e.location::geometry) AS lon,
     (SELECT count(*) FROM event_participants p WHERE p.event_id = e.id) AS participant_count,
     (SELECT coalesce(json_agg(json_build_object('id', u.id, 'name', u.name, 'role', p.role,
-                                                'status', p.status)
+                                                'status', p.status, 'photo_key', u.photo_key)
                               ORDER BY p.role = 'organizer' DESC, u.name), '[]')
        FROM event_participants p JOIN users u ON u.id = p.user_id
       WHERE p.event_id = e.id) AS participants,

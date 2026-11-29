@@ -9,6 +9,11 @@ struct AvatarView: View {
             if user.id == store.meID, let photo = store.profileImage {
                 Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill()).clipShape(Circle())
                     .frame(width: size, height: size)
+            } else if let url = user.photoURL {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image { image.resizable().scaledToFill() } else { Palette.line }
+                }
+                .frame(width: size, height: size).clipShape(Circle())
             } else if let image = user.avatarImage {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).clipShape(Circle())
                     .frame(width: size, height: size)

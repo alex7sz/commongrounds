@@ -7,6 +7,8 @@ struct User: Identifiable, Hashable {
     let id: String
     var name: String
     var tintIndex: Int
+    /// Profile photo uploaded by the person (live mode). nil: the bundled demo picture or the initials.
+    var photoURL: URL? = nil
     var tint: Color { Palette.avatarTints[tintIndex % Palette.avatarTints.count] }
     var initials: String {
         name.split(separator: " ").prefix(2).compactMap { $0.first }.map(String.init).joined()

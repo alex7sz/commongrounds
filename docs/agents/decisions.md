@@ -31,7 +31,7 @@ accepts tokens for this repo's `main`; renaming or moving the repo means updatin
 Team: photos are served from a **public-read Cloud Storage bucket with random keys** (option A): stable URLs
 the app can cache, no URL signing. Anyone with a photo's link can see it; links only reach members through the
 API. Switch to a private bucket with signed URLs (option B) before a real launch: only the URL building in
-`app/core/storage.py` changes. Offers can have several photos (carousel), like events. Profile photos come later.
+`app/core/storage.py` changes. Offers can have several photos (carousel), like events. Profile photos: see 2026-11-29 below.
 
 Agent:
 - Uploads go through the backend (`POST /events/{id}/photos`, multipart), not straight to the bucket: one
@@ -136,3 +136,11 @@ Agent:
 - "Anyone can join anything": distance only ranks recommendations.
 - Hosting: GCP Cloud Run + Cloud SQL (db-f1-micro), secrets in Secret Manager, migrations as a Cloud Run
   Job before each deploy (`scripts/deploy.sh`).
+
+## 2026-11-29: profile photos
+Team: people can set a profile photo. `users.photo_key` (V13) holds the object name in the same photo bucket
+(`users/<user>/<uuid>.<ext>`, public read, random keys like post photos). `PUT /me/photo` replaces it (the old
+object is deleted), `DELETE /me/photo` clears it. The API returns `photo_url` for me, post participants, community
+members and chat members, and `user_photo_url` on messages. The app shows it in `AvatarView` and the profile page
+(a photo picked on this phone still wins for the own avatar); without a photo it keeps the initials. The old
+sketch avatars stay only as the mock-mode demo pictures.

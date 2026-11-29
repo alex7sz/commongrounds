@@ -296,7 +296,7 @@ def list_members(
     rows = session.execute(
         text(
             """
-            SELECT u.id AS user_id, coalesce(u.name, 'Neighbor') AS name, m.role, m.joined_at
+            SELECT u.id AS user_id, coalesce(u.name, 'Neighbor') AS name, u.photo_key, m.role, m.joined_at
             FROM memberships m JOIN users u ON u.id = m.user_id
             WHERE m.community_id = :c
             ORDER BY (m.role = 'admin') DESC, m.joined_at, u.id
@@ -327,7 +327,7 @@ def set_member_role(
     )
     row = session.execute(
         text(
-            "SELECT u.id AS user_id, coalesce(u.name, 'Neighbor') AS name, m.role, m.joined_at "
+            "SELECT u.id AS user_id, coalesce(u.name, 'Neighbor') AS name, u.photo_key, m.role, m.joined_at "
             "FROM memberships m JOIN users u ON u.id = m.user_id "
             "WHERE m.community_id = :c AND m.user_id = :u"
         ),

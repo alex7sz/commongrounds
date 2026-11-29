@@ -2,12 +2,17 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+from app.core.storage import with_photo_url
 
 
 class ChatMemberOut(BaseModel):
     id: uuid.UUID
     name: str | None
+    photo_url: str | None = None
+
+    _photo = model_validator(mode="before")(classmethod(lambda cls, data: with_photo_url(data)))
 
 
 class MessageOut(BaseModel):
@@ -16,8 +21,12 @@ class MessageOut(BaseModel):
     # None when the sender deleted their account.
     user_id: uuid.UUID | None
     user_name: str | None
+    user_photo_url: str | None = None
     text: str
     created_at: datetime
+
+    _photo = model_validator(mode="before")(
+        classmethod(lambda cls, data: with_photo_url(data, "user_photo_key", "user_photo_url")))
 
 
 class ChatOut(BaseModel):

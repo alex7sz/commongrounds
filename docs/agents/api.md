@@ -16,7 +16,9 @@ JSON is snake_case; ids are UUIDs; times are ISO 8601 with time zone. Errors: `{
 | `POST /auth/password-reset/confirm` `{token, new_password}` | Consume a one-time password reset token |
 | `POST /auth/charity/register` `{email, password, name, legal_name, website_url, donation_url, city, demo_code?}` | Create a charity account; pending until verified, except the local-only demo code |
 | `POST /auth/dev` `{name}` | Dev login (only `DEV_LOGIN=1`, else 404); one user per name |
-| `GET /me` | `{id, name, email, account_type, created_at}` |
+| `GET /me` | `{id, name, email, account_type, photo_url, created_at}` |
+| `PUT /me/photo` (multipart `file`) | Set or replace my profile photo (JPEG/PNG/HEIC by magic bytes, ≤ 5 MB) → the `/me` object; the old file is deleted |
+| `DELETE /me/photo` | 204; back to initials |
 | `GET /me/charity` | Current charity profile, including `verification_status` and external donation link |
 | `POST /charities/{id}/verify` (`X-Admin-Token`) | Verify a charity when the backend has an admin token configured |
 | `GET /admin/charities/pending` (`X-Admin-Token`) | List pending charity applications for review |
@@ -24,7 +26,7 @@ JSON is snake_case; ids are UUIDs; times are ISO 8601 with time zone. Errors: `{
 | `POST /communities` `{name, description?, kind, lat, lon, radius_m, boundary?}` | Create; creator becomes admin; community chat created. `boundary` = GeoJSON Polygon/MultiPolygon (≤ 5000 points). 409 if the same community already exists (same type + name within 25 km, or city/neighborhood center within 500 m) |
 | `PATCH /communities/{id}` `{name?, description?, lat?+lon?, radius_m?, boundary?}` | Admin only (403). Omitted = unchanged, `boundary: null` clears. Seeded communities (`slug`) refuse location fields (403) |
 | `DELETE /communities/{id}` | Admin only; 403 for seeded communities; cascades members, chat, posts |
-| `GET /communities/{id}/members` | Members only: `[{user_id, name, role, joined_at}]`, admins first |
+| `GET /communities/{id}/members` | Members only: `[{user_id, name, photo_url, role, joined_at}]`, admins first |
 | `PATCH /communities/{id}/members/{user_id}` `{role}` | Admin only; 409 when it would leave no admin |
 | `DELETE /communities/{id}/members/{user_id}` | Admin only; 409 for the last admin |
 | `GET /me/communities` | Communities I am a member of |
@@ -45,7 +47,7 @@ JSON is snake_case; ids are UUIDs; times are ISO 8601 with time zone. Errors: `{
 | `PUT` / `DELETE /events/{id}/reactions/{party,heart,wow}` | 204; PUT needs membership |
 | `GET /news` | Posted events plus active reminders ("needs people") in my communities, newest first; a reminder card has `posted_at = null`. The iOS app builds its feed from `GET /events` with the same rule instead |
 | `GET /impact-tags` | `[{slug, name, unit}]` |
-| `GET /chats` | My chats (event, community, direct) with `members`, `last_message`, `unread` |
+| `GET /chats` | My chats (event, community, direct) with `members[{id,name,photo_url}]`, `last_message`, `unread`; messages carry `user_photo_url` |
 | `POST /chats/direct` `{user_id}` | Get or create the private chat with that user |
 | `GET /chats/{id}` | One chat (403 if I am not in it) |
 | `GET /chats/{id}/messages?since=` | Oldest first, latest 200; poll with `since` = newest `created_at` |
@@ -59,7 +61,7 @@ JSON is snake_case; ids are UUIDs; times are ISO 8601 with time zone. Errors: `{
 | `DELETE /notifications/device-token` `{token, platform: "ios"}` | Remove an APNs device token (204) |
 
 Post response (`EventOut`, also used by `/news`): `id, community_id, kind, name, description, starts_at,
-place, lat, lon, type, status, capacity, created_at, organizer_id, participants[{id,name,role,status}],
+place, lat, lon, type, status, capacity, created_at, organizer_id, participants[{id,name,role,status,photo_url}],
 participant_count, chat_id, distance_km, posted_at, caption, story, impacts[{slug,name,unit,amount}],
 reactions{party: n,...}, my_reactions[], photos[{id,url,uploaded_by,width,height,position,created_at}]`.
 
@@ -69,7 +71,7 @@ is_member, role, chat_id, posted_event_count, impact[{slug,name,unit,amount}]` (
 ## Tables (after V5)
 | Table | Key columns / rules |
 |---|---|
-| `users` | Nullable unique `apple_sub`, optional unique email, optional scrypt password hash, `account_type` (`member` or `charity`), `name` |
+| `users` | `photo_key` (object name `users/<id>/<uuid>.<ext>`, NULL = no photo; `photo_url` in responses), nullable unique `apple_sub`, optional unique email, optional scrypt password hash, `account_type` (`member` or `charity`), `name` |
 | `charities` | One profile per charity account: legal name, official website/donation URLs, city, and pending/verified status |
 | `communities` | `location` geography point + `radius_m` (≤ 100 km), `boundary` jsonb GeoJSON outline (nullable), `kind` city/neighborhood/interest, `slug` unique nullable |
 | `memberships` | (community, user), `role` member/admin |
