@@ -39,7 +39,7 @@ struct NewsfeedView: View {
                     }
                     FABMenu(label: "Post news", hidden: scrolling) {
                         if postable.isEmpty && pastDue.isEmpty {
-                            Text("Nothing to post yet. Events you organize show up here once they are over.")
+                            Text("No finished events to post")
                             Button("Go to my events", systemImage: "calendar") { store.tab = .events }
                         }
                         if !postable.isEmpty {

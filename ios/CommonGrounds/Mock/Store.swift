@@ -667,6 +667,7 @@ extension Store {
     /// Starts the first-run flow. In mock mode the demo user starts with no communities, so the flow fills the app.
     func beginOnboarding() {
         interests = []; bio = ""
+        UserDefaults.standard.removeObject(forKey: "origin.lat"); UserDefaults.standard.removeObject(forKey: "origin.lon")
         if !isLive { joined = []; selected = [] }
         onboardingPending = true
     }
@@ -682,6 +683,7 @@ extension Store {
 
     func finishOnboarding(joining ids: [String], origin newOrigin: (lat: Double, lon: Double), interests picked: [String] = []) {
         origin = newOrigin
+        UserDefaults.standard.set(newOrigin.lat, forKey: "origin.lat"); UserDefaults.standard.set(newOrigin.lon, forKey: "origin.lon")
         interests = picked
         UserDefaults.standard.set(picked, forKey: "profile.interests")
         // mock mode starts in the demo neighborhood; a new user belongs where they are
@@ -707,6 +709,8 @@ extension Store {
         if let name = d.string(forKey: "profile.name"), !name.isEmpty, let i = users.firstIndex(where: { $0.id == meID }) { users[i].name = name }
         if let bio = d.string(forKey: "profile.bio") { self.bio = bio }
         if let list = d.stringArray(forKey: "profile.interests") { interests = list }
+        // where the person lives (set in onboarding): without it, distances and "nearby" would start from the city centre again after every restart
+        if d.object(forKey: "origin.lat") != nil { origin = (lat: d.double(forKey: "origin.lat"), lon: d.double(forKey: "origin.lon")) }
         if let data = try? Data(contentsOf: photoURL) { profileImage = UIImage(data: data) }
     }
 
