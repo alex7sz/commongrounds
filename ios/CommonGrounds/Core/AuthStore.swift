@@ -78,6 +78,14 @@ private struct AuthResponse: Decodable {
     let userId: String
 }
 
+/// Answer of the register endpoints: a session, or "confirm your email first" (no session yet).
+private struct RegisterResponse: Decodable {
+    let accessToken: String?
+    let verificationRequired: Bool?
+}
+
+enum RegistrationResult { case signedIn, needsEmailConfirmation }
+
 @Observable
 final class AuthStore {
     private(set) var accessToken: String?
@@ -119,25 +127,30 @@ final class AuthStore {
         accessToken = response.accessToken
     }
 
-    func register(name: String, email: String, password: String) async throws {
+    func register(name: String, email: String, password: String) async throws -> RegistrationResult {
         let unauthenticated = APIClient(baseURL: baseURL, tokenProvider: { nil }, session: session)
-        let response: AuthResponse = try await unauthenticated.request(
+        let response: RegisterResponse = try await unauthenticated.request(
             "/auth/email/register", method: "POST",
             body: EmailRegisterRequest(email: email, password: password, name: name))
-        storage.save(response.accessToken)
-        accessToken = response.accessToken
+        return startSession(response)
+    }
+
+    private func startSession(_ response: RegisterResponse) -> RegistrationResult {
+        guard let token = response.accessToken else { return .needsEmailConfirmation }
+        storage.save(token)
+        accessToken = token
+        return .signedIn
     }
 
     func registerCharity(name: String, email: String, password: String, legalName: String,
-                         websiteURL: String, donationURL: String, city: String, demoVerify: Bool) async throws {
+                         websiteURL: String, donationURL: String, city: String, demoVerify: Bool) async throws -> RegistrationResult {
         let unauthenticated = APIClient(baseURL: baseURL, tokenProvider: { nil }, session: session)
-        let response: AuthResponse = try await unauthenticated.request(
+        let response: RegisterResponse = try await unauthenticated.request(
             "/auth/charity/register", method: "POST",
             body: CharityRegisterRequest(email: email, password: password, name: name,
                                          legalName: legalName, websiteURL: websiteURL,
                                          donationURL: donationURL, city: city, demoVerify: demoVerify))
-        storage.save(response.accessToken)
-        accessToken = response.accessToken
+        return startSession(response)
     }
 
     #if DEBUG

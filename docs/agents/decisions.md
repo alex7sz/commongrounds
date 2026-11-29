@@ -9,7 +9,7 @@ Signup (neighbors and charities) sends a confirmation email only when `SMTP_HOST
 send mail (outbound port 25 is blocked), so use an SMTP service on port 587 (e.g. Gmail app password, Brevo) via `SMTP_*` and `EMAIL_FROM`.
 Password reset needs `SMTP_*` either way. The "Preview the app without an account" button is removed from the login sheet;
 the mock session stays reachable only via the `mockSession` launch flag for UI tests.
-The email contains a link to `GET /auth/email/confirm` (a page with a Confirm button), so the app needs no token screen; `PUBLIC_BASE_URL` is the API's public URL.
+With confirmation on, register returns `verification_required` instead of a session and the app shows "Check your inbox"; the first login needs the confirmed email. The email contains a link to `GET /auth/email/confirm` (a page with a Confirm button), so the app needs no token screen; `PUBLIC_BASE_URL` is the API's public URL.
 Mail in the cloud: the hackathon team has no direct GCP access, so the deploy workflow passes the GitHub repository secrets
 `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM` to Cloud Run as environment variables (`scripts/deploy.sh`). This
 deviates from "keys live in Secret Manager": the SMTP password is readable by anyone with Cloud Run access. Move it to Secret Manager
