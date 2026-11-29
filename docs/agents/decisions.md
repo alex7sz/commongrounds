@@ -3,6 +3,11 @@
 Newest first. Each entry: what was decided, by whom (team = product owner's call, agent = agent's call
 that the team can override), and why. When a decision is reversed, edit or delete its entry.
 
+## 2026-11-29: events that have passed
+Team: a planned event whose time has passed is only shown to the people who took part (organizer and members).
+Members get "Add photos" in the place of "Join" on its page, so the photos are there when the event is posted.
+Agent: the rule is client-side (`Event.isPastDue` / `isVisible(to:)`); `GET /events` still returns such events.
+
 ## 2026-11-28: deploy from GitHub Actions
 Team: every push to `main` deploys (tests + smoke test first), so teammates don't need GCP access and `main`
 is always what runs. Agent: GitHub logs in through Workload Identity Federation (no key file) as
