@@ -113,18 +113,22 @@ struct LoginView: View {
         }
     }
 
-    private func submitEmail(_ form: EmailAuthForm) async throws {
+    /// Returns true when the account must be confirmed by email first (the sheet then shows "check your inbox").
+    private func submitEmail(_ form: EmailAuthForm) async throws -> Bool {
         loading = true; defer { loading = false }
         if form.signUp {
+            let result: RegistrationResult
             if form.charity {
-                try await auth.registerCharity(name: form.name, email: form.email, password: form.password,
+                result = try await auth.registerCharity(name: form.name, email: form.email, password: form.password,
                     legalName: form.legalName, websiteURL: form.websiteURL, donationURL: form.donationURL,
                     city: form.city, demoVerify: form.demoVerify)
             } else {
-                try await auth.register(name: form.name, email: form.email, password: form.password)
+                result = try await auth.register(name: form.name, email: form.email, password: form.password)
             }
+            if result == .needsEmailConfirmation { return true }
         } else { try await auth.signIn(email: form.email, password: form.password) }
         showEmail = false
+        return false
     }
 }
 
@@ -135,7 +139,8 @@ struct EmailAuthForm {
 
 struct EmailAuthView: View {
     @Environment(\.dismiss) private var dismiss
-    let onSubmit: (EmailAuthForm) async throws -> Void
+    let onSubmit: (EmailAuthForm) async throws -> Bool
+    @State private var sentTo: String?
     @State private var signUp = false; @State private var charity = false
     @State private var name = ""; @State private var email = ""; @State private var password = ""
     @State private var legalName = ""; @State private var websiteURL = "https://"; @State private var donationURL = "https://"
@@ -170,16 +175,32 @@ struct EmailAuthView: View {
                     PrimaryButton(title: signUp ? "Create account" : "Log in") { submit() }.padding(.top, 6).disabled(busy)
                 }.padding(20)
             }.background(Palette.cream).navigationTitle("").navigationBarTitleDisplayMode(.inline)
+            .overlay { if let sentTo { checkInbox(sentTo) } }
             .toolbar { CloseToolbarButton { dismiss() } }
             .overlay { if busy { ProgressView().controlSize(.large).padding(24).background(Palette.surface, in: RoundedRectangle(cornerRadius: 16)) } }
         }.presentationDetents([.large])
+    }
+
+    /// Shown after sign-up when the account must be confirmed by email before the first login.
+    private func checkInbox(_ address: String) -> some View {
+        VStack(spacing: 14) {
+            Image(systemName: "envelope.badge").font(.system(size: 44)).foregroundStyle(Palette.primary)
+            Text("Check your inbox").font(.app(26, .bold)).tracking(-0.5).foregroundStyle(Palette.ink)
+            Text("We sent a confirmation link to \(address). Open it, tap Confirm, then log in here.")
+                .font(.app(15)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+            Text("Nothing there? Look in your spam folder.").font(.app(13)).foregroundStyle(Palette.muted)
+            PrimaryButton(title: "Back to log in") { sentTo = nil; signUp = false; password = "" }.padding(.top, 8)
+        }.padding(28).frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.cream)
     }
 
     private func submit() {
         error = nil; busy = true
         let form = EmailAuthForm(signUp: signUp, charity: charity, name: name, email: email, password: password,
             legalName: legalName, websiteURL: websiteURL, donationURL: donationURL, city: city, demoVerify: demoVerify)
-        Task { do { try await onSubmit(form) } catch let e { self.error = friendlyMessage(e); busy = false } }
+        Task {
+            do { if try await onSubmit(form) { sentTo = email.trimmingCharacters(in: .whitespaces); busy = false } }
+            catch let e { self.error = friendlyMessage(e); busy = false }
+        }
     }
 }
 

@@ -20,7 +20,7 @@ from app.modules.users.models import AuthToken, Charity, CharityReport, User
 from app.modules.users.schemas import (
     AppleLoginIn, AuthActionOut, CharityOut, CharityRegisterIn, CharityReviewOut,
     DevLoginIn, EmailLoginIn, ReportIn, EmailRegisterIn, PasswordResetConfirmIn, PasswordResetRequestIn, TokenIn,
-    TokenOut, UserOut,
+    RegisterOut, TokenOut, UserOut,
 )
 
 router = APIRouter()
@@ -86,6 +86,13 @@ def _verification_mail(request: Request, raw: str, what: str) -> str:
             f"{_confirm_link(request, raw)}\n\nThe link works for 24 hours. If you did not sign up, ignore this email.\n")
 
 
+def _register_out(user: User) -> RegisterOut:
+    if not user.email_verified:
+        return RegisterOut(verification_required=True)
+    token = _token(user)
+    return RegisterOut(access_token=token.access_token, user_id=token.user_id)
+
+
 def _verification_required() -> bool:
     return bool(settings.smtp_host and settings.require_email_verification)
 
@@ -141,8 +148,8 @@ def login_with_apple(body: AppleLoginIn, session: Session = Depends(get_session)
     return TokenOut(access_token=auth.create_access_token(user.id), user_id=user.id)
 
 
-@router.post("/auth/email/register", response_model=TokenOut)
-def register_email(body: EmailRegisterIn, request: Request, session: Session = Depends(get_session)) -> TokenOut:
+@router.post("/auth/email/register", response_model=RegisterOut)
+def register_email(body: EmailRegisterIn, request: Request, session: Session = Depends(get_session)) -> RegisterOut:
     email = _email(body.email)
     if _email_user(session, email):
         raise HTTPException(status_code=409, detail="An account with this email already exists")
@@ -156,7 +163,7 @@ def register_email(body: EmailRegisterIn, request: Request, session: Session = D
         _send_auth_email(email, "Confirm your Common Grounds email", _verification_mail(request, raw, "account"), raw)
     session.commit()
     session.refresh(user)
-    return _token(user)
+    return _register_out(user)
 
 
 @router.post("/auth/email/login", response_model=TokenOut, dependencies=[Depends(trust.rate_limit(20))])
@@ -169,8 +176,8 @@ def login_email(body: EmailLoginIn, session: Session = Depends(get_session)) -> 
     return _token(user)
 
 
-@router.post("/auth/charity/register", response_model=TokenOut, dependencies=[Depends(trust.rate_limit(10))])
-def register_charity(body: CharityRegisterIn, request: Request, session: Session = Depends(get_session)) -> TokenOut:
+@router.post("/auth/charity/register", response_model=RegisterOut, dependencies=[Depends(trust.rate_limit(10))])
+def register_charity(body: CharityRegisterIn, request: Request, session: Session = Depends(get_session)) -> RegisterOut:
     email = _email(body.email)
     if _email_user(session, email):
         raise HTTPException(status_code=409, detail="An account with this email already exists")
@@ -203,7 +210,7 @@ def register_charity(body: CharityRegisterIn, request: Request, session: Session
         _send_auth_email(email, "Confirm your Common Grounds charity email", _verification_mail(request, raw, "charity account"), raw)
     session.commit()
     session.refresh(user)
-    return _token(user)
+    return _register_out(user)
 
 
 @router.post("/auth/email/verify", response_model=AuthActionOut, dependencies=[Depends(trust.rate_limit(10))])
