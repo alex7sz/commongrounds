@@ -34,6 +34,7 @@
 		81DD30AC7107126CD2644E20 /* EventFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29B01629DA23678CB6CE21CE /* EventFormView.swift */; };
 		8AD945E49E6B02C5EDF2998C /* CityBoundaries.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9F72C1D9938F9A84E462DB /* CityBoundaries.swift */; };
 		8AF49E5FC332529F70F7A37C /* CommunityFinderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B54C769DBAB3F67F14E336B /* CommunityFinderView.swift */; };
+		8FB945A280D311CCF3ECA762 /* Interests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D1CBA36FE559250BA2D8CC2 /* Interests.swift */; };
 		9C96ED8463034AAE50B7A658 /* LiveChatSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9F903DCAD410F3C33C1A624 /* LiveChatSocket.swift */; };
 		9F5C2A2E07D16B7C23CCBAD1 /* Geist-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 56F62FE8D90D4DAC111EFDF3 /* Geist-Medium.ttf */; };
 		A8ED777DAF1DB1C0C2FD377F /* EventsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 005A7ECCE4FF4C8F294556C8 /* EventsView.swift */; };
@@ -85,6 +86,7 @@
 		247BCDF3F9A2D7A317F54BF8 /* Geist-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Geist-SemiBold.ttf"; sourceTree = "<group>"; };
 		29B01629DA23678CB6CE21CE /* EventFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventFormView.swift; sourceTree = "<group>"; };
 		2A1688FF5F4953F025D7941C /* PhotoEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoEditor.swift; sourceTree = "<group>"; };
+		2D1CBA36FE559250BA2D8CC2 /* Interests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Interests.swift; sourceTree = "<group>"; };
 		2D2CB6B1DDA5F785240AFF7F /* APIClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClientTests.swift; sourceTree = "<group>"; };
 		401BBC47AA1EBC7351F6FDEE /* FinderCollapseUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderCollapseUITests.swift; sourceTree = "<group>"; };
 		450F52DAE4457395591145C8 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -235,6 +237,7 @@
 			isa = PBXGroup;
 			children = (
 				7E3C8D25DC920163D6C71C3C /* DomainModels.swift */,
+				2D1CBA36FE559250BA2D8CC2 /* Interests.swift */,
 			);
 			path = Domain;
 			sourceTree = "<group>";
@@ -428,6 +431,7 @@
 				};
 			};
 			buildConfigurationList = 92640BD419C982B3B0E70222 /* Build configuration list for PBXProject "CommonGrounds" */;
+			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -437,7 +441,6 @@
 			mainGroup = 8BAE8C86821B0D0EB9ECF758;
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
-			productRefGroup = 498789FB558B32E06923315D /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -504,6 +507,7 @@
 				81DD30AC7107126CD2644E20 /* EventFormView.swift in Sources */,
 				A8ED777DAF1DB1C0C2FD377F /* EventsView.swift in Sources */,
 				BA59408788BBEE6C127F4020 /* ExchangeView.swift in Sources */,
+				8FB945A280D311CCF3ECA762 /* Interests.swift in Sources */,
 				9C96ED8463034AAE50B7A658 /* LiveChatSocket.swift in Sources */,
 				01084F7DABE43D8C753E893D /* LocationProvider.swift in Sources */,
 				3AD35D0DCE099C5499F02747 /* LoginView.swift in Sources */,

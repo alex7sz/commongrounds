@@ -47,9 +47,11 @@ struct CommunityFinderView: View {
             .filter { kind == nil || $0.kind == kind }
             .filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
             .sorted {
-                // Communities I joined come first, then the nearest.
+                // Communities I joined come first, then the ones that match my interests, then the nearest.
                 let (a, b) = (store.isJoined($0.id), store.isJoined($1.id))
-                return a != b ? a : $0.distanceKm < $1.distanceKm
+                if a != b { return a }
+                let (x, y) = (store.matches(community: $0).count, store.matches(community: $1).count)
+                return x != y ? x > y : $0.distanceKm < $1.distanceKm
             }
     }
 
@@ -292,6 +294,7 @@ struct CommunityFinderView: View {
                 Text(c.name).font(.app(16, .bold)).foregroundStyle(Palette.ink)
                 Text("\(c.kind.rawValue) · \(c.members.formatted()) members" + (c.distanceKm > 0 ? " · \(String(format: "%.1f", c.distanceKm)) km" : ""))
                     .font(.app(12)).foregroundStyle(Palette.muted)
+                if !joined, let why = store.matches(community: c).first { ForYouPill(interest: why).padding(.top, 2) }
             }
             Spacer(minLength: 4)
             Button(joined ? "Joined" : "Join") { withAnimation(.snappy) { store.toggleCommunity(c.id) } }

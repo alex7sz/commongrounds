@@ -267,7 +267,7 @@ struct ImpactMetric: Identifiable, Hashable {
         case "litter-bags": return "trash.fill"
         case "km-run": return "figure.run"
         case "donations": return "gift.fill"
-        default: return "sparkles"
+        default: return "chart.bar.fill"
         }
     }
 

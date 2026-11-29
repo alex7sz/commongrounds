@@ -332,22 +332,7 @@ struct EditProfileView: View {
                     }
                     field("I'm into") {
                         FlowLayout(spacing: 8) {
-                            ForEach(Interest.allCases) { i in
-                                let on = interests.contains(i.rawValue)
-                                Button {
-                                    withAnimation(.snappy(duration: 0.2)) { if on { interests.remove(i.rawValue) } else { interests.insert(i.rawValue) } }
-                                } label: {
-                                    HStack(spacing: 6) {
-                                        Image(systemName: i.symbol).font(.system(size: 13, weight: .semibold))
-                                        Text(i.rawValue).font(.app(14, .semibold))
-                                    }
-                                    .foregroundStyle(on ? Palette.onPrimary : Palette.ink)
-                                    .padding(.horizontal, 14).padding(.vertical, 10)
-                                    .background(on ? Palette.primary : Palette.surface, in: Capsule())
-                                    .overlay(Capsule().stroke(on ? Palette.primary : Palette.line, lineWidth: 1))
-                                }
-                                .buttonStyle(.plain)
-                            }
+                            ForEach(Interest.allCases) { i in interestChip(i) }
                         }
                     }
                 }
@@ -403,6 +388,22 @@ struct EditProfileView: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func interestChip(_ i: Interest) -> some View {
+        let on = interests.contains(i.rawValue)
+        return Button {
+            withAnimation(.snappy(duration: 0.2)) { if on { interests.remove(i.rawValue) } else { interests.insert(i.rawValue) } }
+        } label: {
+            HStack(spacing: 6) {
+                Text(i.rawValue).font(.app(14, .semibold))
+            }
+            .foregroundStyle(on ? Palette.onPrimary : Palette.ink)
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(on ? Palette.primary : Palette.surface, in: Capsule())
+            .overlay(Capsule().stroke(on ? Palette.primary : Palette.line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 
     private func field<C: View>(_ title: String, note: String? = nil, @ViewBuilder _ content: () -> C) -> some View {

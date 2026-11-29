@@ -193,33 +193,6 @@ struct EmailAuthView: View {
 
 // MARK: - First-run onboarding (interests, location, communities)
 
-enum Interest: String, CaseIterable, Identifiable {
-    case nature = "Clean-ups & nature", sport = "Running & sport", cycling = "Cycling"
-    case garden = "Gardening", repair = "Repair & upcycling", social = "Neighbors & games"
-    var id: String { rawValue }
-    var symbol: String {
-        switch self {
-        case .nature: return "trash.fill"
-        case .sport: return "figure.run"
-        case .cycling: return "bicycle"
-        case .garden: return "leaf.fill"
-        case .repair: return "wrench.and.screwdriver.fill"
-        case .social: return "person.3.fill"
-        }
-    }
-    /// Matched against community names and descriptions.
-    var keywords: [String] {
-        switch self {
-        case .nature: return ["plastic", "clean", "litter", "tree", "nature"]
-        case .sport: return ["run", "sport", "fitness"]
-        case .cycling: return ["bike", "cycl"]
-        case .garden: return ["garden", "plant"]
-        case .repair: return ["repair", "upcycl", "fix"]
-        case .social: return ["game", "social", "neighbo"]
-        }
-    }
-}
-
 struct OnboardingView: View {
     @Environment(Store.self) private var store
     @State private var step = 0
@@ -257,10 +230,16 @@ struct OnboardingView: View {
             // `-onboardingStep 1 -onboardingCity munich` jumps to a screen (simulator checks)
             let d = UserDefaults.standard
             if let c = d.string(forKey: "onboardingCity"), !c.isEmpty { cityID = c; zoom(to: c) }
-            if d.object(forKey: "onboardingStep") != nil { step = d.integer(forKey: "onboardingStep") }
+            // `-onboardingInterests "Cycling,Gardening"` preselects interests
+            if let list = d.string(forKey: "onboardingInterests") { interests = Set(list.split(separator: ",").compactMap { Interest(rawValue: String($0)) }) }
+            if d.object(forKey: "onboardingStep") != nil { step = d.integer(forKey: "onboardingStep"); if step == 2 { prepareSuggestions() } }
         }
         #endif
         .onChange(of: cityID) { zoom(to: cityID) }
+        // the location can arrive before the communities are loaded: choose the city once they are there
+        .onChange(of: cities.count) {
+            if cityID == nil, let c = userCoord { cityID = nearestCity(to: c)?.id }
+        }
         .onChange(of: location.coordinate?.latitude) {
             guard let c = location.coordinate else { return }
             userCoord = c
@@ -282,7 +261,13 @@ struct OnboardingView: View {
                     Capsule().fill(i <= step ? Palette.primary : Palette.sand).frame(height: 5)
                 }
             }
-            Color.clear.frame(width: 36, height: 36)
+            Group {
+                if step == 0 {
+                    Button("Skip") { prepareSuggestions(); go(1) }
+                        .font(.app(14, .semibold)).foregroundStyle(Palette.muted)
+                } else { Color.clear }
+            }
+            .frame(width: 44, height: 36)
         }
         .padding(.horizontal, 16).padding(.top, 8)
         .animation(.snappy, value: step)
@@ -313,28 +298,30 @@ struct OnboardingView: View {
 
     // MARK: 1 · Interests
 
+    private static let minInterests = 3
+
     private var interestsStep: some View {
-        page(title: "What are you into?", subtitle: "Pick a few. We'll find communities and events that fit.",
-             button: interests.isEmpty ? "Skip for now" : "Continue", action: { go(1) }) {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                ForEach(Interest.allCases) { i in
-                    let on = interests.contains(i)
-                    Button {
-                        withAnimation(.snappy(duration: 0.2)) { if on { interests.remove(i) } else { interests.insert(i) } }
-                    } label: {
-                        VStack(spacing: 10) {
-                            Image(systemName: i.symbol).font(.system(size: 26)).frame(height: 30)
-                                .foregroundStyle(on ? Palette.primary : Palette.ink)
-                            Text(i.rawValue).font(.app(14, .semibold)).foregroundStyle(Palette.ink)
-                                .multilineTextAlignment(.center).lineLimit(2, reservesSpace: true)
+        let need = max(0, Self.minInterests - interests.count)
+        return page(title: "What are you into?",
+                    subtitle: "Pick at least \(Self.minInterests). We'll tailor events, requests and communities to you.",
+                    button: need == 0 ? "Continue" : "Pick \(need) more", enabled: need == 0, action: { go(1) }) {
+            VStack(alignment: .leading, spacing: 22) {
+                ForEach(Interest.groups, id: \.title) { group in
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(group.title).font(.sectionTitle).foregroundStyle(Palette.ink)
+                        FlowLayout(spacing: 8) {
+                            ForEach(group.items) { i in
+                                FilterChip(title: i.rawValue, selected: interests.contains(i)) {
+                                    withAnimation(.snappy(duration: 0.2)) {
+                                        if interests.contains(i) { interests.remove(i) } else { interests.insert(i) }
+                                    }
+                                }
+                            }
                         }
-                        .frame(maxWidth: .infinity).padding(.vertical, 18).padding(.horizontal, 8)
-                        .background(on ? Palette.primary.opacity(0.1) : Palette.surface, in: RoundedRectangle(cornerRadius: Radius.compact, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: Radius.compact, style: .continuous).stroke(on ? Palette.primary : Palette.line, lineWidth: on ? 2 : 1))
                     }
-                    .buttonStyle(.plain)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -452,6 +439,7 @@ struct OnboardingView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(c.name).font(.app(16, .bold)).foregroundStyle(Palette.ink).lineLimit(1)
                                 Text("\(c.kind.rawValue) · \(c.members) members").font(.app(13)).foregroundStyle(Palette.muted)
+                                if let why = store.matches(community: c, interests: chosen).first { ForYouPill(interest: why).padding(.top, 2) }
                             }
                             Spacer()
                             Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 22))
@@ -480,6 +468,7 @@ struct OnboardingView: View {
 
     private func nearestCity(to o: CLLocationCoordinate2D) -> Community? {
         // far from every city (e.g. the simulator's default location): fall back to Munich so the app is never empty
+        if let within = cities.first(where: { c in CityBoundaries.all[c.id].map { Self.contains($0, o) } ?? false }) { return within }
         let best = cities.min { km($0, from: o) < km($1, from: o) }
         if let best, km(best, from: o) < 80 { return best }
         return cities.first { $0.id == "munich" } ?? cities.first
@@ -490,22 +479,57 @@ struct OnboardingView: View {
         let o = center
         var out: [Community] = []
         if let id = cityID, let city = cities.first(where: { $0.id == id }) { out.append(city) }
-        out += store.communities.filter { $0.kind == .neighborhood }.sorted { km($0, from: o) < km($1, from: o) }
-            .filter { km($0, from: o) < 15 }.prefix(2)
-        let words = interests.flatMap(\.keywords)
-        let matching = store.communities.filter { c in
-            c.kind == .interest && (words.isEmpty || words.contains { (c.name + " " + c.details).lowercased().contains($0) })
-        }
-        out += matching.prefix(4)
+        out += neighborhoods(around: o)
+        // interest communities: the ones that match what was picked come first (most matches, then nearest)
+        let clubs = store.communities.filter { $0.kind == .interest }
+            .map { (c: $0, hits: store.matches(community: $0, interests: chosen).count) }
+            .sorted { $0.hits != $1.hits ? $0.hits > $1.hits : km($0.c, from: o) < km($1.c, from: o) }
+        let relevant = clubs.filter { $0.hits > 0 }
+        out += (relevant.isEmpty ? clubs : relevant).prefix(5).map(\.c)
         var seen = Set<String>()
         return out.filter { seen.insert($0.id).inserted }
     }
+
+    /// The neighborhood the location lies in first (by its outline, or its radius), then the closest other one.
+    private func neighborhoods(around o: CLLocationCoordinate2D) -> [Community] {
+        // only neighborhoods of the chosen city (Garching has none: its neighbor Freimann belongs to Munich)
+        let outline = cityID.flatMap { CityBoundaries.all[$0] }
+        let all = store.communities.filter { c in
+            guard c.kind == .neighborhood else { return false }
+            guard let outline else { return true }
+            return Self.contains(outline, CLLocationCoordinate2D(latitude: c.latitude, longitude: c.longitude))
+        }
+        let here = all.filter { c in
+            if let pts = DistrictBoundaries.all[c.id], pts.count > 2 { return Self.contains(pts, o) }
+            return km(c, from: o) * 1000 <= c.radiusMeters
+        }
+        let near = all.filter { c in !here.contains { $0.id == c.id } }.sorted { km($0, from: o) < km($1, from: o) }
+        // the smallest area that contains the location is the most specific one
+        let inside = here.sorted { $0.radiusMeters < $1.radiusMeters }
+        let ids = Set(inside.map(\.id))
+        return Array((inside + near).prefix(2)).filter { c in km(c, from: o) < 15 || ids.contains(c.id) }
+    }
+
+    private static func contains(_ pts: [CLLocationCoordinate2D], _ p: CLLocationCoordinate2D) -> Bool {
+        var inside = false
+        var j = pts.count - 1
+        for i in pts.indices {
+            let a = pts[i], b = pts[j]
+            if (a.latitude > p.latitude) != (b.latitude > p.latitude),
+               p.longitude < (b.longitude - a.longitude) * (p.latitude - a.latitude) / (b.latitude - a.latitude) + a.longitude { inside.toggle() }
+            j = i
+        }
+        return inside
+    }
+
+    /// What was picked, in the order of the catalog.
+    private var chosen: [Interest] { Interest.allCases.filter { interests.contains($0) } }
 
     private func prepareSuggestions() { picked = Set(suggestions.map(\.id)) }
 
     private func finish() {
         let o = center
         store.finishOnboarding(joining: suggestions.map(\.id).filter { picked.contains($0) }, origin: (lat: o.latitude, lon: o.longitude),
-                               interests: Interest.allCases.filter { interests.contains($0) }.map(\.rawValue))
+                               interests: chosen.map(\.rawValue))
     }
 }
