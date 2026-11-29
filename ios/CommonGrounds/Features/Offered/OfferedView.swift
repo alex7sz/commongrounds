@@ -157,6 +157,7 @@ struct OfferDetailView: View {
                     InfoRow(symbol: "mappin.and.ellipse", text: mine ? r.place : "\(r.place) · \(r.distance) away")
                     if !r.pickup.isEmpty { InfoRow(symbol: "clock", text: r.pickup) }
                     InfoRow(symbol: store.community(r.communityID)?.symbol ?? "leaf.fill", text: store.community(r.communityID)?.name ?? "")
+                        .opensCommunity(r.communityID)
                     PersonRow(user: store.user(r.ownerID), label: "Offered by")
                 }
 

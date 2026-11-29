@@ -6,6 +6,9 @@ import SwiftUI
 final class OpenCommunityPages {
     static let shared = OpenCommunityPages()
     private(set) var ids: [String] = []
+    /// Bumped to close every sheet that shows a community page or lists communities (the page's Chat button).
+    private(set) var closeAllToken = 0
+    func closeAll() { closeAllToken += 1 }
     func appeared(_ id: String) { ids.append(id) }
     func disappeared(_ id: String) { if let i = ids.lastIndex(of: id) { ids.remove(at: i) } }
 }

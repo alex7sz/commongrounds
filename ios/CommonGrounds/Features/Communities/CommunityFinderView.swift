@@ -291,6 +291,6 @@ struct CommunityFinderView: View {
         .padding(12).card()
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Palette.primary, lineWidth: focused ? 2 : 0))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .onTapGesture { focus(c) }
+        .opensCommunity(c.id)
     }
 }

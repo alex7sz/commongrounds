@@ -101,6 +101,7 @@ struct PostCard: View {
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 6) {
                     Text(c?.name ?? "").font(.app(13, .semibold)).foregroundStyle(Palette.primary)
+                        .opensCommunity(e.communityID)
                     Text("·").foregroundStyle(Palette.muted)
                     Text(e.postedAt?.ago ?? "").font(.app(13)).foregroundStyle(Palette.muted)
                 }

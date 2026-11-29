@@ -18,6 +18,7 @@ struct ReminderCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(headline(e)).font(.app(13, .bold)).foregroundStyle(Palette.primary)
                         Text(store.community(e.communityID)?.name ?? "").font(.app(13)).foregroundStyle(Palette.muted)
+                            .opensCommunity(e.communityID)
                     }
                     Spacer(minLength: 0)
                     Text(e.reminderAt?.ago ?? "").font(.app(13)).foregroundStyle(Palette.muted)

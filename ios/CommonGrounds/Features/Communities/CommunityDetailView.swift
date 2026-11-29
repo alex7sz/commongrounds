@@ -109,7 +109,11 @@ struct CommunityDetailView: View {
         HStack(spacing: 10) {
             if joined {
                 if let chatID {
-                    PrimaryButton(title: "Chat", symbol: "bubble.left.and.bubble.right.fill") { store.openChat(chatID) }
+                    PrimaryButton(title: "Chat", symbol: "bubble.left.and.bubble.right.fill") {
+                        store.openChat(chatID)
+                        OpenCommunityPages.shared.closeAll()
+                        dismiss()
+                    }
                 }
                 PrimaryButton(title: "Leave", filled: false) { store.toggleCommunity(communityID) }
                 if community.isAdmin {
