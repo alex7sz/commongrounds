@@ -17,7 +17,8 @@ final class Store {
     /// Profile picture, kept on the device (Documents/profile.jpg). Not synced to the backend yet.
     var profileImage: UIImage?
     /// Shown on the profile; set during onboarding (mock default so the demo profile is not empty).
-    var interests: [String] = ["Clean-ups & nature", "Cycling", "Gardening"]
+    /// Picked at sign-up, kept on the device (the server has no interests yet).
+    var interests: [String] = []
     var bio = "Always up for a clean-up, and a coffee afterwards."
     /// Search origin for nearby communities and events. Set during onboarding, defaults to central Munich.
     var origin = AppConfig.defaultLocation
@@ -545,6 +546,9 @@ extension Store {
     func finishOnboarding(joining ids: [String], origin newOrigin: (lat: Double, lon: Double), interests picked: [String] = []) {
         origin = newOrigin
         interests = picked
+        UserDefaults.standard.set(picked, forKey: "profile.interests")
+        // mock mode starts in the demo neighborhood; a new user belongs where they are
+        if !isLive && !ids.contains("freimann") { joined.removeAll { $0 == "freimann" } }
         for id in ids where !isJoined(id) {
             if isLive { perform { try await $0.send("/communities/\(self.serverID(community: id))/join") } }
             else { joined.append(id) }

@@ -3,10 +3,10 @@ import MapKit
 import PhotosUI
 
 enum EventSort: String, CaseIterable, Identifiable {
-    case soonest = "Date", popular = "Popular", nearest = "Distance"
+    case forYou = "For you", soonest = "Date", popular = "Popular", nearest = "Distance"
     var id: String { rawValue }
     var symbol: String {
-        switch self { case .soonest: return "clock"; case .popular: return "person.2"; case .nearest: return "location" }
+        switch self { case .forYou: return "heart"; case .soonest: return "clock"; case .popular: return "person.2"; case .nearest: return "location" }
     }
 }
 
@@ -27,7 +27,10 @@ struct EventFilter: Equatable {
 struct EventsView: View {
     @Environment(Store.self) private var store
     @State private var filter = EventFilter()
-    @State private var sort: EventSort = .soonest
+    /// nil = the default order: "For you" once interests are known, otherwise by date.
+    @State private var sortChoice: EventSort?
+    private var defaultSort: EventSort { store.myInterests.isEmpty ? .soonest : .forYou }
+    private var sort: EventSort { sortChoice ?? defaultSort }
     @State private var showFilter = false
     @State private var showCalendar = false
     #if DEBUG
@@ -61,6 +64,10 @@ struct EventsView: View {
         case .month: list = list.filter { $0.date <= cal.date(byAdding: .day, value: 30, to: now)! }
         }
         switch scope == 0 ? sort : .soonest {
+        case .forYou:
+            // events that match what I picked at sign-up first (most matches), then the soonest
+            let hits = Dictionary(uniqueKeysWithValues: list.map { ($0.id, store.matches(event: $0).count) })
+            return list.sorted { hits[$0.id]! != hits[$1.id]! ? hits[$0.id]! > hits[$1.id]! : $0.date < $1.date }
         case .soonest: return list.sorted { $0.date < $1.date }
         case .popular: return list.sorted { $0.attendeeIDs.count > $1.attendeeIDs.count }
         case .nearest: return list.sorted { km($0) < km($1) }
@@ -84,7 +91,8 @@ struct EventsView: View {
                                     }
                                 }
                                 ForEach(events) { e in
-                                    EventCard(eventID: e.id, distance: sort == .nearest ? String(format: "%.1f km", km(e)) : nil)
+                                    EventCard(eventID: e.id, distance: sort == .nearest ? String(format: "%.1f km", km(e)) : nil,
+                                              forYou: scope == 0 ? store.matches(event: e).first : nil)
                                 }
                             }
                             .padding(.top, 2).padding(.bottom, 80)
@@ -110,17 +118,17 @@ struct EventsView: View {
         }
     }
 
-    private var filtersActive: Bool { filter.count > 0 || sort != .soonest }
+    private var filtersActive: Bool { filter.count > 0 || sort != defaultSort }
 
     private var controls: some View {
         ScopeHeader(titles: ["All", "I'm going", "I'm planning"], selection: $scope,
                     searchPlaceholder: "Search events", query: $query,
-                    filtersActive: filtersActive, onClear: { filter = EventFilter(); sort = .soonest }) {
+                    filtersActive: filtersActive, onClear: { filter = EventFilter(); sortChoice = nil }) {
             Button { showFilter = true } label: { FilterIcon(active: filtersActive) }
                 .buttonStyle(.plain)
                 .popover(isPresented: $showFilter) { eventFilter }
         } pills: {
-            if sort != .soonest { Pill(text: sort.rawValue, symbol: sort.symbol) }
+            if sort != defaultSort { Pill(text: sort.rawValue, symbol: sort.symbol) }
             if filter.when != .any { Pill(text: filter.when.rawValue, symbol: "clock") }
             if filter.charityOnly { Pill(text: "Charity", symbol: "heart.fill") }
             if let day = filter.day { Pill(text: day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)), symbol: "calendar") }
@@ -133,13 +141,15 @@ struct EventsView: View {
             HStack {
                 Text("Filter").font(.sectionTitle).foregroundStyle(Palette.ink)
                 Spacer()
-                Button("Clear") { withAnimation(.snappy) { filter = EventFilter(); sort = .soonest; showCalendar = false } }
+                Button("Clear") { withAnimation(.snappy) { filter = EventFilter(); sortChoice = nil; showCalendar = false } }
                     .font(.app(13, .semibold)).foregroundStyle(filtersActive ? Palette.primary : Palette.muted.opacity(0.4))
                     .disabled(!filtersActive)
             }
             FieldLabel(title: "Sort by") {
                 FlowLayout(spacing: 8) {
-                    ForEach(EventSort.allCases) { o in FilterChip(title: o.rawValue, symbol: o.symbol, selected: sort == o) { sort = o } }
+                    ForEach(EventSort.allCases.filter { $0 != .forYou || !store.myInterests.isEmpty }) { o in
+                        FilterChip(title: o.rawValue, symbol: o.symbol, selected: sort == o) { sortChoice = o }
+                    }
                 }
             }
             FieldLabel(title: "When") {
@@ -173,6 +183,8 @@ struct EventCard: View {
     @Environment(Store.self) private var store
     let eventID: String
     var distance: String? = nil
+    /// The interest that made this event show up ("For you").
+    var forYou: Interest? = nil
 
     var body: some View {
         if let e = store.event(eventID) {
@@ -197,6 +209,7 @@ struct EventCard: View {
                                     .foregroundStyle(.black).frame(width: 58).padding(.vertical, 9)
                                     .background(Color.white, in: RoundedRectangle(cornerRadius: Radius.compact, style: .continuous))
                                     Spacer()
+                                    if let forYou { ForYouPill(interest: forYou, onImage: true) }
                                 }
                                 Spacer()
                             }

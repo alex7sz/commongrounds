@@ -61,9 +61,17 @@ struct ExchangeView: View {
             scope != 0 || ((categories.isEmpty || categories.contains { $0.rawValue == o.category.rawValue })
                 && (query.isEmpty || o.title.localizedCaseInsensitiveContains(query) || o.details.localizedCaseInsensitiveContains(query)))
         }
+        // what matches my interests first (stable: the rest keeps its order), then interleave requests and offers
+        let mine = scope == 0 ? store.myInterests : []
+        let w3 = mine.isEmpty ? w2 : w2.enumerated().sorted { l, r in
+            let (a, b) = (store.matches(wanted: l.element).count, store.matches(wanted: r.element).count)
+            return a != b ? a > b : l.offset < r.offset }.map(\.element)
+        let o3 = mine.isEmpty ? o2 : o2.enumerated().sorted { l, r in
+            let (a, b) = (store.matches(offer: l.element).count, store.matches(offer: r.element).count)
+            return a != b ? a > b : l.offset < r.offset }.map(\.element)
         // interleave requests and offers so neither kind buries the other
         var out: [Entry] = []
-        var a = w2.makeIterator(), b = o2.makeIterator()
+        var a = w3.makeIterator(), b = o3.makeIterator()
         while true {
             let x = a.next(), y = b.next()
             if x == nil && y == nil { break }

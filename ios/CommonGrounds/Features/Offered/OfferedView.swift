@@ -274,7 +274,7 @@ struct CreateOfferView: View {
                     // thing or time/skill
                     HStack(spacing: 8) {
                         FilterChip(title: "A thing", symbol: "shippingbox.fill", selected: !isSkill, fill: true) { setType(false) }
-                        FilterChip(title: "Time & skills", symbol: "hands.sparkles.fill", selected: isSkill, fill: true) { setType(true) }
+                        FilterChip(title: "Time & skills", symbol: "hands.clap.fill", selected: isSkill, fill: true) { setType(true) }
                     }
 
                     ScrollView(.horizontal, showsIndicators: false) {
