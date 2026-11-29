@@ -53,3 +53,11 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
       - run: gcloud auth configure-docker europe-west1-docker.pkg.dev --quiet
       - run: scripts/deploy.sh
+        env:
+          # Optional GitHub repository secrets; leave unset to run without an email server.
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          REQUIRE_EMAIL_VERIFICATION: ${{ secrets.REQUIRE_EMAIL_VERIFICATION }}
+          PUBLIC_BASE_URL: ${{ secrets.PUBLIC_BASE_URL }}

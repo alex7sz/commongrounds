@@ -3,11 +3,17 @@
 Newest first. Each entry: what was decided, by whom (team = product owner's call, agent = agent's call
 that the team can override), and why. When a decision is reversed, edit or delete its entry.
 
-## 2026-11-29: no email confirmation at signup
-Team: signup (neighbors and charities) no longer sends or requires an email confirmation; accounts work right away, so a
-missing SMTP server cannot block registration. Password reset still sends email and needs `SMTP_*`. The charity badge still
-needs the website proof file and a contact email on the charity's domain, but the email itself is no longer confirmed.
-The "Preview the app without an account" button is removed from the login sheet; the mock session stays reachable only via the `mockSession` launch flag for UI tests.
+## 2026-11-29: email confirmation only when SMTP is configured
+Signup (neighbors and charities) sends a confirmation email only when `SMTP_HOST` is set and `REQUIRE_EMAIL_VERIFICATION=1` (off by default: the app has no screen for the token, so users would be locked out after logging out); otherwise accounts work right away
+(and a charity's contact email counts as confirmed), so a missing mail server cannot block registration. The hackathon VM cannot
+send mail (outbound port 25 is blocked), so use an SMTP service on port 587 (e.g. Gmail app password, Brevo) via `SMTP_*` and `EMAIL_FROM`.
+Password reset needs `SMTP_*` either way. The "Preview the app without an account" button is removed from the login sheet;
+the mock session stays reachable only via the `mockSession` launch flag for UI tests.
+With confirmation on, register returns `verification_required` instead of a session and the app shows "Check your inbox"; the first login needs the confirmed email. The email contains a link to `GET /auth/email/confirm` (a page with a Confirm button), so the app needs no token screen; `PUBLIC_BASE_URL` is the API's public URL.
+Mail in the cloud: the hackathon team has no direct GCP access, so the deploy workflow passes the GitHub repository secrets
+`SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM` to Cloud Run as environment variables (`scripts/deploy.sh`). This
+deviates from "keys live in Secret Manager": the SMTP password is readable by anyone with Cloud Run access. Move it to Secret Manager
+(`--update-secrets SMTP_PASSWORD=...`) once someone with GCP access can.
 
 ## 2026-11-29: events that have passed
 Team: a planned event whose time has passed is only shown to the people who took part (organizer and members).

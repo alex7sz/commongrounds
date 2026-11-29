@@ -54,6 +54,13 @@ class TokenOut(BaseModel):
     user_id: uuid.UUID
 
 
+class RegisterOut(BaseModel):
+    # Either a session, or verification_required: the account exists but must be confirmed by email before login.
+    access_token: str | None = None
+    user_id: uuid.UUID | None = None
+    verification_required: bool = False
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

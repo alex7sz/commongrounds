@@ -27,6 +27,11 @@ class Settings:
     smtp_username: str | None
     smtp_password: str | None
     email_from: str
+    # Signup needs an email confirmation only when this is on AND smtp_host is set. Off by default: the app has no
+    # screen for the token yet, so a confirmation would lock users out after they log out.
+    require_email_verification: bool
+    # Public URL of this API, used for the confirmation link in emails (falls back to the request's own URL).
+    public_base_url: str | None
 
 
 def _load() -> Settings:
@@ -55,6 +60,8 @@ def _load() -> Settings:
         smtp_username=os.environ.get("SMTP_USERNAME"),
         smtp_password=os.environ.get("SMTP_PASSWORD"),
         email_from=os.environ.get("EMAIL_FROM", "Common Ground <noreply@example.com>"),
+        require_email_verification=os.environ.get("REQUIRE_EMAIL_VERIFICATION") == "1",
+        public_base_url=(os.environ.get("PUBLIC_BASE_URL") or "").rstrip("/") or None,
     )
 
 

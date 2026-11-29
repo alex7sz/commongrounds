@@ -237,7 +237,8 @@ def _setup(monkeypatch, proof=None):
     from app.modules.users import charity_trust, router as users_router
 
     monkeypatch.setattr(
-        users_router, "settings", dataclasses.replace(users_router.settings, dev_login=False, charity_demo_code=None)
+        users_router, "settings", dataclasses.replace(users_router.settings, dev_login=False, charity_demo_code=None,
+                             smtp_host="smtp.test", require_email_verification=False)
     )
     tokens = []
     monkeypatch.setattr(users_router, "_send_auth_email", lambda r, s, b, raw: tokens.append(raw))
@@ -329,3 +330,68 @@ def test_demo_verify_toggle_only_works_in_dev(client, monkeypatch):
         assert r.status_code == 200
         h = {"Authorization": f"Bearer {r.json()['access_token']}"}
         assert client.get("/me/charity", headers=h).json()["verification_status"] == expected
+
+
+def test_email_server_alone_does_not_require_confirmation(client, monkeypatch):
+    import dataclasses
+
+    from app.modules.users import router as users_router
+
+    monkeypatch.setattr(
+        users_router, "settings",
+        dataclasses.replace(users_router.settings, dev_login=False, smtp_host="smtp.test", require_email_verification=False),
+    )
+    monkeypatch.setattr(users_router, "_send_auth_email", lambda *a: (_ for _ in ()).throw(AssertionError("no mail expected")))
+    registered = client.post("/auth/email/register", json={"name": "Mail Ada", "email": "m@example.com", "password": "correct horse"})
+    assert registered.status_code == 200
+    assert client.post("/auth/email/login", json={"email": "m@example.com", "password": "correct horse"}).status_code == 200
+
+
+def test_confirmation_mail_contains_a_working_link(client, monkeypatch):
+    import dataclasses
+    import re
+
+    from app.modules.users import router as users_router
+
+    monkeypatch.setattr(
+        users_router, "settings",
+        dataclasses.replace(users_router.settings, dev_login=False, smtp_host="smtp.test", require_email_verification=True,
+                            public_base_url="https://api.example"),
+    )
+    sent = []
+    monkeypatch.setattr(users_router, "_send_auth_email", lambda r, s, b, raw: sent.append(b))
+    registered = client.post("/auth/email/register", json={"name": "Link Ada", "email": "l@example.com", "password": "correct horse"})
+    assert registered.status_code == 200
+    assert registered.json() == {"access_token": None, "user_id": None, "verification_required": True}
+    assert client.post("/auth/email/login", json={"email": "l@example.com", "password": "correct horse"}).status_code == 403
+    link = re.search(r"https://api\.example(/auth/email/confirm\?token=\S+)", sent[0]).group(1)
+    page = client.get(link)
+    assert page.status_code == 200 and "Confirm email" in page.text
+    # opening the page does not use up the token; the button does
+    token = link.split("token=")[1]
+    assert client.post("/auth/email/verify", json={"token": token}).status_code == 200
+    assert client.post("/auth/email/login", json={"email": "l@example.com", "password": "correct horse"}).status_code == 200
+
+
+def test_charity_confirms_email_before_login_and_gets_badge(client, monkeypatch):
+    import dataclasses
+
+    from app.modules.users import charity_trust, router as users_router
+
+    monkeypatch.setattr(
+        users_router, "settings",
+        dataclasses.replace(users_router.settings, dev_login=False, charity_demo_code=None, smtp_host="smtp.test",
+                            require_email_verification=True),
+    )
+    tokens = []
+    monkeypatch.setattr(users_router, "_send_auth_email", lambda r, s, b, raw: tokens.append(raw))
+    r = _register(client, "info@dm-help.example", "https://www.dm-help.example")
+    assert r.status_code == 200 and r.json()["verification_required"] is True and r.json()["access_token"] is None
+    login = {"email": "info@dm-help.example", "password": "correct horse"}
+    assert client.post("/auth/email/login", json=login).status_code == 403
+    assert client.post("/auth/email/verify", json={"token": tokens[0]}).status_code == 200
+    headers = _auth(client.post("/auth/email/login", json=login))
+    proof = client.get("/me/charity", headers=headers).json()["proof_token"]
+    monkeypatch.setattr(charity_trust, "fetch_proof", lambda host: proof)
+    out = client.post("/me/charity/check-website", headers=headers).json()
+    assert out["verification_status"] == "verified" and out["email_confirmed"]
