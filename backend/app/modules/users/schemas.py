@@ -61,6 +61,7 @@ class UserOut(BaseModel):
     name: str | None
     email: str | None
     account_type: str
+    photo_url: str | None = None
     created_at: datetime
 
 

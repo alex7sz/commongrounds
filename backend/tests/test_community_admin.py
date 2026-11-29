@@ -106,7 +106,7 @@ def test_members_list_admins_first_without_email(client, setup):
     assert r.status_code == 200
     rows = r.json()
     assert [(m["name"], m["role"]) for m in rows] == [("Ada", "admin"), ("Bob", "member")]
-    assert set(rows[0]) == {"user_id", "name", "role", "joined_at"}
+    assert set(rows[0]) == {"user_id", "name", "photo_url", "role", "joined_at"}
 
 
 def test_members_list_requires_membership(client, db, setup):

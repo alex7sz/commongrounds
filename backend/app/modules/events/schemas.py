@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.core.storage import with_photo_url
 from app.modules.photos.schemas import PhotoOut
 
 # A post is an event (meet up), a need (someone, e.g. a charity, is searching for something)
@@ -82,6 +83,9 @@ class Participant(BaseModel):
     name: str | None
     role: Literal["organizer", "participant"]
     status: Literal["pending", "accepted"]
+    photo_url: str | None = None
+
+    _photo = model_validator(mode="before")(classmethod(lambda cls, data: with_photo_url(data)))
 
 
 class Impact(BaseModel):

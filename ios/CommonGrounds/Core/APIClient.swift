@@ -80,7 +80,7 @@ struct APIClient {
     }
 
     /// Uploads one image as multipart/form-data (field "file", plus optional width/height).
-    func upload<T: Decodable>(_ path: String, jpeg: Data, width: Int?, height: Int?) async throws -> T {
+    func upload<T: Decodable>(_ path: String, method: String = "POST", jpeg: Data, width: Int?, height: Int?) async throws -> T {
         guard let url = URL(string: baseURL.absoluteString + path) else { throw URLError(.badURL) }
         let boundary = "Boundary-\(UUID().uuidString)"
         var body = Data()
@@ -94,7 +94,7 @@ struct APIClient {
         body.append(Data("\r\n--\(boundary)--\r\n".utf8))
 
         var req = URLRequest(url: url)
-        req.httpMethod = "POST"
+        req.httpMethod = method
         req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         if let token = tokenProvider() { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         let (data, response) = try await session.upload(for: req, from: body)

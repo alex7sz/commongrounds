@@ -142,12 +142,18 @@ extension Store {
     private func apply(me: APIUser, mine: [APICommunity], nearby: [APICommunity], posts: [APIPost],
                        chats chatList: [APIChat], tags: [APIImpactTag]) {
         var people: [String: User] = Dictionary(users.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        func remember(_ id: String?, _ name: String?) {
-            guard let id, people[id] == nil else { return }
-            people[id] = User(id: id, name: name ?? "Neighbor", tintIndex: Store.tintIndex(id))
+        /// Adds a person we have not seen yet; for known people the photo follows the server (nil = no photo).
+        func remember(_ id: String?, _ name: String?, _ photo: String?) {
+            guard let id else { return }
+            let url = photo.flatMap(URL.init(string:))
+            if people[id] == nil {
+                people[id] = User(id: id, name: name ?? "Neighbor", tintIndex: Store.tintIndex(id), photoURL: url)
+            } else {
+                people[id]?.photoURL = url
+            }
         }
         meID = me.id
-        remember(me.id, me.name)
+        remember(me.id, me.name, me.photoUrl)
 
         // Communities: nearby ones (with distance) plus the joined ones that are further away
         var seen = Set<String>()
@@ -172,7 +178,7 @@ extension Store {
 
         var newEvents: [Event] = [], newWanted: [WantedRequest] = [], newOffers: [OfferItem] = [], newExchange: [Event] = []
         for p in posts {
-            p.participants.forEach { remember($0.id, $0.name) }
+            p.participants.forEach { remember($0.id, $0.name, $0.photoUrl) }
             guard let communityID = localCommunityID[p.communityId] else { continue }
             switch p.kind {
             case "need":
@@ -190,8 +196,8 @@ extension Store {
         offers = newOffers
 
         for c in chatList {
-            c.members.forEach { remember($0.id, $0.name) }
-            remember(c.lastMessage?.userId, c.lastMessage?.userName)
+            c.members.forEach { remember($0.id, $0.name, $0.photoUrl) }
+            remember(c.lastMessage?.userId, c.lastMessage?.userName, c.lastMessage?.userPhotoUrl)
         }
         users = Array(people.values)
         chats = chatList.map(chat(from:)).filter { !hiddenChatIDs.contains($0.id) }
@@ -328,7 +334,8 @@ extension Store {
             var gotNew = false
             for m in incoming where seenMessageIDs.insert(m.id).inserted {
                 if users.first(where: { $0.id == m.userId }) == nil, let id = m.userId {
-                    users.append(User(id: id, name: m.userName ?? "Neighbor", tintIndex: Store.tintIndex(id)))
+                    users.append(User(id: id, name: m.userName ?? "Neighbor", tintIndex: Store.tintIndex(id),
+                                      photoURL: m.userPhotoUrl.flatMap(URL.init(string:))))
                 }
                 chats[i].messages.append(message(from: m))
                 lastMessageAt[chatID] = max(lastMessageAt[chatID] ?? .distantPast, m.createdAt)
@@ -367,7 +374,8 @@ extension Store {
     private func receiveLiveMessage(_ m: APIMessage, in chatID: String) {
         guard let i = chats.firstIndex(where: { $0.id == chatID }), seenMessageIDs.insert(m.id).inserted else { return }
         if let id = m.userId, users.first(where: { $0.id == id }) == nil {
-            users.append(User(id: id, name: m.userName ?? "Neighbor", tintIndex: Store.tintIndex(id)))
+            users.append(User(id: id, name: m.userName ?? "Neighbor", tintIndex: Store.tintIndex(id),
+                              photoURL: m.userPhotoUrl.flatMap(URL.init(string:))))
         }
         chats[i].messages.append(message(from: m))
         lastMessageAt[chatID] = max(lastMessageAt[chatID] ?? .distantPast, m.createdAt)

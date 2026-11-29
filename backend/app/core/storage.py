@@ -61,3 +61,11 @@ def get_storage() -> Storage:
 
 def photo_url(key: str) -> str:
     return f"{settings.photo_base_url}/{key}"
+
+
+def with_photo_url(data, key_field: str = "photo_key", url_field: str = "photo_url"):
+    """Pydantic `before` validator helper: turns a row's object name into the public URL (None without a photo)."""
+    if isinstance(data, dict) and key_field in data:
+        key = data[key_field]
+        data = {**data, url_field: photo_url(key) if key else None}
+    return data

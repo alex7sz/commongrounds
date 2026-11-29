@@ -27,7 +27,7 @@ def test_create_each_kind_with_its_start_status_place_and_chat(client, ada, comm
         assert (post["kind"], post["status"], post["place"]) == (kind, status, "Hof")
         assert post["organizer_id"] == str(ada[0].id)
         assert post["participants"] == [
-            {"id": str(ada[0].id), "name": "Ada", "role": "organizer", "status": "accepted"}
+            {"id": str(ada[0].id), "name": "Ada", "role": "organizer", "status": "accepted", "photo_url": None}
         ]
         assert post["chat_id"] is not None
 

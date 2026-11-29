@@ -72,7 +72,7 @@ _COLUMNS = """
         ELSE (SELECT u.name FROM chat_members cm JOIN users u ON u.id = cm.user_id
                WHERE cm.chat_id = c.id AND cm.user_id <> :me LIMIT 1)
     END AS title,
-    (SELECT coalesce(json_agg(json_build_object('id', u.id, 'name', u.name) ORDER BY u.name, u.id), '[]')
+    (SELECT coalesce(json_agg(json_build_object('id', u.id, 'name', u.name, 'photo_key', u.photo_key) ORDER BY u.name, u.id), '[]')
        FROM users u
       WHERE u.id IN (
           SELECT p.user_id FROM event_participants p
@@ -83,7 +83,7 @@ _COLUMNS = """
           SELECT cm.user_id FROM chat_members cm WHERE c.kind = 'direct' AND cm.chat_id = c.id
       )) AS members,
     (SELECT json_build_object('id', m.id, 'chat_id', m.chat_id, 'user_id', m.user_id,
-                              'user_name', u.name, 'text', m.text, 'created_at', m.created_at)
+                              'user_name', u.name, 'user_photo_key', u.photo_key, 'text', m.text, 'created_at', m.created_at)
        FROM messages m LEFT JOIN users u ON u.id = m.user_id
       WHERE m.chat_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_message,
     (SELECT count(*) FROM messages m
@@ -188,7 +188,7 @@ def list_messages(
         text(
             """
             SELECT * FROM (
-                SELECT m.id, m.chat_id, m.user_id, u.name AS user_name, m.text, m.created_at
+                SELECT m.id, m.chat_id, m.user_id, u.name AS user_name, u.photo_key AS user_photo_key, m.text, m.created_at
                 FROM messages m LEFT JOIN users u ON u.id = m.user_id
                 WHERE m.chat_id = :c AND (CAST(:since AS timestamptz) IS NULL OR m.created_at > :since)
                 ORDER BY m.created_at DESC, m.id DESC
@@ -215,15 +215,15 @@ async def send_message(
             """
             INSERT INTO messages (chat_id, user_id, text, created_at)
             VALUES (:c, :u, :t, clock_timestamp())
-            RETURNING id, chat_id, user_id, :name AS user_name, text, created_at
+            RETURNING id, chat_id, user_id, :name AS user_name, :photo_key AS user_photo_key, text, created_at
             """
         ),
-        {"c": chat_id, "u": user.id, "t": body.text, "name": user.name},
+        {"c": chat_id, "u": user.id, "t": body.text, "name": user.name, "photo_key": user.photo_key},
     ).mappings().one()
     _mark_read(session, chat_id, user.id)
     session.commit()
     # Fan-out is best effort; the HTTP response remains the source of truth.
-    await socket_hub.broadcast(chat_id, {"type": "message", "message": dict(row)})
+    await socket_hub.broadcast(chat_id, {"type": "message", "message": MessageOut.model_validate(dict(row)).model_dump(mode="json")})
     # Push to the other members' devices (a no-op when APNs is not configured).
     others = [uuid.UUID(str(m["id"])) for m in chat["members"] if str(m["id"]) != str(user.id)]
     tokens = apns.tokens_for_users(session, others)
