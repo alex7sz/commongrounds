@@ -229,6 +229,7 @@ struct WantedRequest: Identifiable, Hashable {
     var pendingHelperIDs: [String] = []   // offered to help, chat open, not yet confirmed
     var organization: String? = nil   // charity that is searching, if any
     var place: String = ""            // where to drop things off
+    var photos: [PhotoTile] = []      // pictures of what is needed, first = cover
 }
 
 /// Same categories as the Wanted tab, so offers and requests can be matched one to one.

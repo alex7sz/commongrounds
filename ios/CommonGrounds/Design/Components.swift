@@ -288,12 +288,22 @@ struct ToastView: View {
     let text: String
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.sun)
-            Text(text).font(.app(14, .semibold)).foregroundStyle(Palette.cream)
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.primary)
+            Text(text).font(.app(14, .semibold)).foregroundStyle(Palette.ink)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(Palette.ink, in: Capsule())
-        .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
+        .background(Palette.surface, in: Capsule())
+        .overlay(Capsule().stroke(Palette.line, lineWidth: 1))
+        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+    }
+}
+
+extension View {
+    /// A small label on top of a photo, in the app's colours (light in light mode, dark in dark mode).
+    func photoBadge() -> some View {
+        self.foregroundStyle(Palette.ink)
+            .background(Palette.surface.opacity(0.94), in: Capsule())
+            .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
     }
 }
 

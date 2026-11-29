@@ -75,9 +75,9 @@ struct OfferTile: View {
     }
 
     private func badge(_ text: String, symbol: String) -> some View {
-        Label(text, systemImage: symbol).font(.app(11, .bold)).foregroundStyle(.white)
+        Label(text, systemImage: symbol).font(.app(11, .bold))
             .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(Palette.ink.opacity(0.72), in: Capsule()).padding(8)
+            .photoBadge().padding(8)
     }
 }
 
@@ -115,9 +115,9 @@ struct OfferGallery: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                Text("\(page + 1) / \(item.photos.count)").font(.app(12, .bold)).foregroundStyle(.white)
+                Text("\(page + 1) / \(item.photos.count)").font(.app(12, .bold))
                     .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(.black.opacity(0.45), in: Capsule()).padding(12)
+                    .photoBadge().padding(12)
             }
         } else {
             OfferPicture(item: item)
@@ -258,7 +258,8 @@ struct CreateOfferView: View {
     @State private var communityID = ""
     @State private var place = ""
     @State private var pickup = ""
-    @State private var pickerItems: [PhotosPickerItem] = []
+    /// Pictures as they will be saved (first = cover), plus new ones picked here.
+    @State private var kept: [PhotoTile] = []
     @State private var photos: [UIImage] = []
     @State private var bundledPhoto: String?           // photo that comes with the offer (sample data)
     @FocusState private var titleFocused: Bool
@@ -296,6 +297,8 @@ struct CreateOfferView: View {
                     FieldLabel(title: "Post in") { CommunityPicker(selection: $communityID) }
 
                     DescriptionBox(placeholder: isSkill ? "What can people expect? Experience, languages, material …" : "Condition, size, anything people should know …", text: $details)
+
+                    PhotoEditor(kept: $kept, images: $photos)
                 }
                 .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 24)
             }
@@ -306,8 +309,15 @@ struct CreateOfferView: View {
         .createBottomBar(editingID == nil ? "Post offer" : "Save changes", symbol: editingID == nil ? "gift.fill" : "checkmark", enabled: canPost) {
             let t = title.trimmingCharacters(in: .whitespaces)
             if let editingID {
-                store.updateOffer(editingID, title: t, details: details, category: category, communityID: communityID,
-                                  place: place, pickup: pickup, photo: photos.first)
+                // on the server only the pictures can be changed so far: don't show "not available" for an untouched text
+                let o = store.offer(editingID)
+                let textChanged = o.map { $0.title != t || $0.details != details || $0.category != category
+                    || $0.communityID != communityID || $0.place != place || $0.pickup != pickup } ?? true
+                if !store.isLive || textChanged {
+                    store.updateOffer(editingID, title: t, details: details, category: category, communityID: communityID,
+                                      place: place, pickup: pickup)
+                }
+                store.updateOfferPhotos(editingID, keep: kept, images: photos)
             } else {
                 store.createOffer(title: t, details: details, category: category, communityID: communityID,
                                   place: place, pickup: pickup, photos: photos)
@@ -317,58 +327,25 @@ struct CreateOfferView: View {
         .onAppear {
             if let id = editingID, let o = store.offer(id), title.isEmpty {
                 title = o.title; details = o.details; category = o.category; isSkill = o.category.isSkill
-                communityID = o.communityID; place = o.place; pickup = o.pickup; photos = o.userPhoto.map { [$0] } ?? []; bundledPhoto = o.imageName
+                communityID = o.communityID; place = o.place; pickup = o.pickup; kept = o.photos; bundledPhoto = o.imageName
             } else {
                 titleFocused = true
             }
         }
-        .onChange(of: pickerItems) {
-            let picked = pickerItems
-            Task {
-                var images: [UIImage] = []
-                for item in picked {
-                    if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
-                        images.append(img.downscaled(maxSide: 1600))
-                    }
-                }
-                photos = images
-            }
-        }
     }
 
-    /// The category banner, or your own photos once you added some (the first one, plus a count).
+    /// The category banner, or the cover picture once there is one.
     private var banner: some View {
-        ZStack(alignment: .bottomTrailing) {
-            if let photo = photos.first {
+        ZStack {
+            if let tile = kept.first {
+                PhotoTileView(tile: tile).frame(height: 140)
+            } else if let photo = photos.first {
                 Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill()).clipped().frame(height: 140)
-                    .overlay(alignment: .topLeading) {
-                        if photos.count > 1 {
-                            Text("\(photos.count) photos").font(.app(12, .bold)).foregroundStyle(.white)
-                                .padding(.horizontal, 10).padding(.vertical, 5)
-                                .background(.black.opacity(0.45), in: Capsule()).padding(12)
-                        }
-                    }
             } else if let bundledPhoto {
                 FilledImage(name: bundledPhoto).frame(height: 140)
             } else {
                 CreateHero(symbol: category.symbol, colors: category.gradient)
             }
-            HStack(spacing: 8) {
-                PhotosPicker(selection: $pickerItems, maxSelectionCount: 5, matching: .images) {
-                    Label(photos.isEmpty && bundledPhoto == nil ? "Add photos" : "Change", systemImage: "camera.fill").font(.app(13, .bold))
-                        .foregroundStyle(Palette.ink).padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(Palette.surface, in: Capsule()).shadow(color: .black.opacity(0.15), radius: 4, y: 2)
-                }
-                if !photos.isEmpty {
-                    Button { photos = []; pickerItems = [] } label: {
-                        Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.ink)
-                            .frame(width: 32, height: 32).background(Palette.surface, in: Circle())
-                            .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
-                    }
-                    .buttonStyle(.plain).accessibilityLabel("Remove photos")
-                }
-            }
-            .padding(12)
         }
         .frame(height: 140)
     }
@@ -376,16 +353,5 @@ struct CreateOfferView: View {
     private func setType(_ skill: Bool) {
         isSkill = skill
         if !categories.contains(category) { category = categories.first ?? .other }
-    }
-}
-
-private extension UIImage {
-    /// Downscales big camera photos before they are stored.
-    func downscaled(maxSide: CGFloat) -> UIImage {
-        let longest = max(size.width, size.height)
-        guard longest > maxSide else { return self }
-        let f = maxSide / longest
-        let target = CGSize(width: size.width * f, height: size.height * f)
-        return UIGraphicsImageRenderer(size: target).image { _ in draw(in: CGRect(origin: .zero, size: target)) }
     }
 }

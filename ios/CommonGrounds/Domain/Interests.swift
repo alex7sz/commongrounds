@@ -143,6 +143,6 @@ struct ForYouPill: View {
         }
         .foregroundStyle(Palette.primary)
         .padding(.horizontal, 9).padding(.vertical, 5)
-        .background(onImage ? AnyShapeStyle(Color.white) : AnyShapeStyle(Palette.primary.opacity(0.12)), in: Capsule())
+        .background(onImage ? AnyShapeStyle(Palette.surface) : AnyShapeStyle(Palette.primary.opacity(0.12)), in: Capsule())
     }
 }

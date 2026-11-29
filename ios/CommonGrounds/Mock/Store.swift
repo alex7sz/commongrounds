@@ -359,24 +359,42 @@ final class Store {
     /// Organizer: keeps `keep` in this order (the first is the cover), removes the other existing photos, then adds `images`.
     func updateEventPhotos(_ id: String, keep: [PhotoTile], images: [UIImage]) {
         guard let e = event(id), e.organizerID == meID else { return }
+        if isLive { syncPhotos(id, original: e.photos, keep: keep, images: images); return }
+        updateEvent(id) { $0.photos = keep + self.newTiles(images, after: keep.count) }
+    }
+
+    /// The owner of a request changes its pictures (same rules as for events).
+    func updateWantedPhotos(_ id: String, keep: [PhotoTile], images: [UIImage]) {
+        guard let i = wanted.firstIndex(where: { $0.id == id }), wanted[i].requesterID == meID else { return }
+        if isLive { syncPhotos(id, original: wanted[i].photos, keep: keep, images: images); return }
+        wanted[i].photos = keep + newTiles(images, after: keep.count)
+    }
+
+    /// The owner of an offer changes its pictures.
+    func updateOfferPhotos(_ id: String, keep: [PhotoTile], images: [UIImage]) {
+        guard let i = offers.firstIndex(where: { $0.id == id }), offers[i].ownerID == meID else { return }
+        if isLive { syncPhotos(id, original: offers[i].photos, keep: keep, images: images); return }
+        offers[i].photos = keep + newTiles(images, after: keep.count)
+    }
+
+    private func newTiles(_ images: [UIImage], after count: Int) -> [PhotoTile] {
+        images.enumerated().map { PhotoTile(symbol: "photo", gradientIndex: count + $0.offset, uiImage: $0.element) }
+    }
+
+    /// Live: deletes the pictures that were removed, saves the new order, then uploads the new ones.
+    private func syncPhotos(_ id: String, original: [PhotoTile], keep: [PhotoTile], images: [UIImage]) {
         let keepIDs = Set(keep.map(\.id))
-        let removed = e.photos.filter { !keepIDs.contains($0.id) }
-        let changedOrder = keep.map(\.id) != e.photos.map(\.id).filter(keepIDs.contains)
-        if isLive {
-            guard !removed.isEmpty || changedOrder || !images.isEmpty else { return }
-            let removedIDs = removed.compactMap(\.serverID)
-            let order = keep.compactMap(\.serverID)
-            perform { api in
-                for photoID in removedIDs { try await api.send("/photos/\(photoID)", method: "DELETE") }
-                if changedOrder && !order.isEmpty {
-                    try await api.send("/events/\(id)/photos/order", method: "PUT", body: PhotoOrderBody(ids: order))
-                }
-                if !images.isEmpty { try await self.uploadPhotos(images, to: id, api: api) }
+        let removedIDs = original.filter { !keepIDs.contains($0.id) }.compactMap(\.serverID)
+        let changedOrder = keep.map(\.id) != original.map(\.id).filter(keepIDs.contains)
+        guard !removedIDs.isEmpty || changedOrder || !images.isEmpty else { return }
+        let order = keep.compactMap(\.serverID)
+        perform { api in
+            for photoID in removedIDs { try await api.send("/photos/\(photoID)", method: "DELETE") }
+            if changedOrder && !order.isEmpty {
+                try await api.send("/events/\(id)/photos/order", method: "PUT", body: PhotoOrderBody(ids: order))
             }
-            return
+            if !images.isEmpty { try await self.uploadPhotos(images, to: id, api: api) }
         }
-        let added = images.enumerated().map { PhotoTile(symbol: "photo", gradientIndex: keep.count + $0.offset, uiImage: $0.element) }
-        updateEvent(id) { $0.photos = keep + added }
     }
 
     func clearReminder(_ id: String) {
@@ -446,14 +464,15 @@ final class Store {
               let s = wanted.first(where: { $0.id == sid }) else { return false }
         return s.requesterID == meID && s.pendingHelperIDs.contains(helper)
     }
-    func createWanted(title: String, details: String, category: WantedCategory, communityID: String, when: String, place: String = "", organization: String? = nil, needed: Int = 1, emojis: [String]? = nil) {
+    func createWanted(title: String, details: String, category: WantedCategory, communityID: String, when: String, place: String = "", organization: String? = nil, needed: Int = 1, emojis: [String]? = nil, photos: [UIImage] = []) {
         if isLive {
             // A need. The free-text "when"/"place" have no columns yet, so they go into the description.
             let text = [details, when.isEmpty ? "" : "When: \(when)", organization.map { "Organization: \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
             let body = PostCreateBody(kind: "need", name: title, description: text.isEmpty ? nil : text, place: place.isEmpty ? nil : place,
                                       type: category.apiValue, capacity: needed)
             perform("Request posted") {
-                let _: APIPost = try await $0.request("/communities/\(self.serverID(community: communityID))/events", method: "POST", body: body)
+                let post: APIPost = try await $0.request("/communities/\(self.serverID(community: communityID))/events", method: "POST", body: body)
+                try await self.uploadPhotos(photos, to: post.id, api: $0)
             }
             return
         }
@@ -462,7 +481,8 @@ final class Store {
         wanted.insert(WantedRequest(id: id, title: title, details: details.isEmpty ? "Every donation helps!" : details, category: category,
                                    requesterID: meID, communityID: communityID, when: when.isEmpty ? "Flexible" : when,
                                    helperIDs: [], needed: needed, chatID: chatID, emojis: emojis,
-                                   organization: organization, place: place), at: 0)
+                                   organization: organization, place: place,
+                                   photos: newTiles(photos, after: 0)), at: 0)
         show("Request posted")
     }
 
@@ -546,7 +566,7 @@ final class Store {
     }
     /// The owner edits their own offer. Interested people and chats stay as they are.
     func updateOffer(_ id: String, title: String, details: String, category: OfferCategory, communityID: String,
-                     place: String, pickup: String, photo: UIImage?) {
+                     place: String, pickup: String) {
         if isLive { show("Editing isn't available on the server yet"); return }
         guard let i = offers.firstIndex(where: { $0.id == id }), offers[i].ownerID == meID else { return }
         offers[i].title = title
@@ -555,9 +575,6 @@ final class Store {
         offers[i].communityID = communityID
         offers[i].place = place.isEmpty ? offers[i].place : place
         offers[i].pickup = pickup
-        let url = URL.documentsDirectory.appending(path: "offer-\(id).jpg")
-        if let photo, let data = photo.jpegData(compressionQuality: 0.85) { try? data.write(to: url) }
-        else { try? FileManager.default.removeItem(at: url) }
         show("Offer updated")
     }
     func createOffer(title: String, details: String, category: OfferCategory, communityID: String,
@@ -576,10 +593,8 @@ final class Store {
         let id = "r-" + UUID().uuidString.prefix(6)
         offers.insert(OfferItem(id: id, title: title, details: details.isEmpty ? "Free to a good home." : details,
                                       category: category, ownerID: meID, communityID: communityID,
-                                      place: place.isEmpty ? "Freimann" : place, distance: "0.1 km", postedAgo: "Just now", pickup: pickup), at: 0)
-        if let photo = photos.first, let data = photo.jpegData(compressionQuality: 0.85) {
-            try? data.write(to: URL.documentsDirectory.appending(path: "offer-\(id).jpg"))
-        }
+                                      place: place.isEmpty ? "Freimann" : place, distance: "0.1 km", postedAgo: "Just now", pickup: pickup,
+                                      photos: newTiles(photos, after: 0)), at: 0)
         show("Offer posted")
     }
 

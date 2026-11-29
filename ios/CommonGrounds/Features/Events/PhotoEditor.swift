@@ -1,7 +1,7 @@
 import SwiftUI
 import PhotosUI
 
-/// Change the pictures of an event: add new ones, remove, and move them (the first one is the cover).
+/// Change the pictures of an event, request or offer: add new ones, remove, and move them (the first one is the cover).
 /// Nothing is saved here; the screen that owns `kept` and `images` hands them to `Store.updateEventPhotos`.
 struct PhotoEditor: View {
     @Binding var kept: [PhotoTile]
@@ -21,7 +21,7 @@ struct PhotoEditor: View {
                         PhotosPicker(selection: $picked, maxSelectionCount: maxNew - images.count, matching: .images) {
                             VStack(spacing: 6) {
                                 Image(systemName: "camera.fill").font(.system(size: 22))
-                                Text("Add").font(.app(13, .semibold))
+                                Text("Add photos").font(.app(13, .semibold)).multilineTextAlignment(.center)
                             }
                             .foregroundStyle(Palette.primary).frame(width: 96, height: 96)
                             .background(Palette.sand, in: RoundedRectangle(cornerRadius: Radius.compact, style: .continuous))
@@ -30,7 +30,7 @@ struct PhotoEditor: View {
                     }
                 }
             }
-            Text("Use the arrows to change the order, the cross removes a picture. Saved when you post.")
+            Text("Use the arrows to change the order, the cross removes a picture. Saved when you save or post.")
                 .font(.app(12)).foregroundStyle(Palette.muted)
         }
         .onChange(of: picked) { loadPicked() }

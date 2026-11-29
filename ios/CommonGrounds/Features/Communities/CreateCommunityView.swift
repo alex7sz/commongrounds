@@ -365,7 +365,7 @@ struct CreateCommunityView: View {
         .overlay {
             if place == nil && rings == nil && pin == nil {
                 Text("Search for a place to see its outline").font(.app(13, .semibold)).foregroundStyle(Palette.muted)
-                    .padding(8).background(.white.opacity(0.9), in: Capsule())
+                    .padding(8).background(Palette.surface.opacity(0.94), in: Capsule())
             }
         }
     }

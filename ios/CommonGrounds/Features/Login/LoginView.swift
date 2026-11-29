@@ -233,6 +233,11 @@ struct OnboardingView: View {
             // `-onboardingInterests "Cycling,Gardening"` preselects interests
             if let list = d.string(forKey: "onboardingInterests") { interests = Set(list.split(separator: ",").compactMap { Interest(rawValue: String($0)) }) }
             if d.object(forKey: "onboardingStep") != nil { step = d.integer(forKey: "onboardingStep"); if step == 2 { prepareSuggestions() } }
+            // `-onboardingFinish YES` joins the suggested communities and starts the app (after the communities are loaded)
+            if d.bool(forKey: "onboardingFinish") {
+                try? await Task.sleep(for: .seconds(3))
+                prepareSuggestions(); finish()
+            }
         }
         #endif
         .onChange(of: cityID) { zoom(to: cityID) }
@@ -384,7 +389,7 @@ struct OnboardingView: View {
                 Annotation("", coordinate: labelPosition(c), anchor: .center) {
                     Text(c.name).font(.app(12, .bold)).foregroundStyle(Palette.primary)
                         .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(.white.opacity(0.92), in: Capsule())
+                        .background(Palette.surface.opacity(0.94), in: Capsule())
                         .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
                 }
             }

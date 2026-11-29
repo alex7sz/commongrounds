@@ -255,7 +255,8 @@ extension Store {
                             category: WantedCategory(api: p.type) ?? .care, requesterID: p.organizerId ?? "",
                             communityID: communityID,
                             when: p.startsAt.map { "\($0.dayLabel) · \($0.timeLabel)" } ?? "Flexible",
-                            helperIDs: helpers, needed: p.capacity ?? max(1, helpers.count), chatID: p.chatId ?? "")
+                            helperIDs: helpers, needed: p.capacity ?? max(1, helpers.count), chatID: p.chatId ?? "",
+                            photos: photoTiles(p.photos, seed: 0))
     }
 
     private func offer(from p: APIPost, communityID: String) -> OfferItem {

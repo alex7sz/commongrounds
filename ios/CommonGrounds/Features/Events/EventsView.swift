@@ -244,11 +244,11 @@ struct EventCard: View {
                                     VStack(spacing: 0) {
                                         Text(e.date.dayNumber).font(.app(22, .heavy))
                                         Text(e.date.monthShort).font(.app(11, .bold))
-                                        Rectangle().fill(.black.opacity(0.12)).frame(width: 28, height: 1).padding(.vertical, 5)
+                                        Rectangle().fill(Palette.line).frame(width: 28, height: 1).padding(.vertical, 5)
                                         Text(e.date.timeLabel).font(.app(12, .bold)).foregroundStyle(Palette.primary)
                                     }
-                                    .foregroundStyle(.black).frame(width: 58).padding(.vertical, 9)
-                                    .background(Color.white, in: RoundedRectangle(cornerRadius: Radius.compact, style: .continuous))
+                                    .foregroundStyle(Palette.ink).frame(width: 58).padding(.vertical, 9)
+                                    .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.compact, style: .continuous))
                                     Spacer()
                                     if let forYou { ForYouPill(interest: forYou, onImage: true) }
                                 }
@@ -581,9 +581,9 @@ struct PhotoCarousel: View {
         .frame(height: 400)
         .overlay(alignment: .bottomTrailing) {
             Text("\(page + 1) / \(event.photos.count)")
-                .font(.app(13, .semibold)).foregroundStyle(.white)
+                .font(.app(13, .semibold))
                 .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(.black.opacity(0.55), in: Capsule())
+                .photoBadge()
                 .padding(14)
         }
         .fullScreenCover(item: $viewer) { v in
