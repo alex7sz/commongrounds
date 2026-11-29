@@ -16,7 +16,7 @@ struct LoginView: View {
             Palette.cream.ignoresSafeArea()
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
-                    Image("LogoMark").resizable().scaledToFit().frame(width: 30, height: 30)
+                    Image("LogoMark").resizable().scaledToFit().frame(width: 38, height: 38)
                     Text("common ground").font(.app(26, .bold)).tracking(-0.8).foregroundStyle(Palette.ink)
                 }.padding(.top, 14)
                 HStack(spacing: 10) {
@@ -66,7 +66,7 @@ struct LoginView: View {
 
     private var brand: some View {
         HStack(spacing: 8) {
-            Image("LogoMark").resizable().scaledToFit().frame(width: 30, height: 30)
+            Image("LogoMark").resizable().scaledToFit().frame(width: 38, height: 38)
             Text("common grounds").font(.app(26, .bold)).tracking(-0.8).foregroundStyle(Palette.ink)
                 .baselineOffset(1.5)
         }
