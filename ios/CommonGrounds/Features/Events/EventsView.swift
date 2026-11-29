@@ -52,7 +52,7 @@ struct EventsView: View {
         var list = store.events.filter {
             guard store.active.contains($0.communityID) else { return false }
             if filter.pastOnly { return $0.status != .upcoming && ($0.organizerID == store.meID || $0.attendeeIDs.contains(store.meID)) }
-            return $0.status == .upcoming
+            return $0.status == .upcoming && $0.isVisible(to: store.meID)
         }
         switch scope {
         case 1: list = list.filter { $0.attendeeIDs.contains(store.meID) }
@@ -422,7 +422,11 @@ struct EventDetailView: View {
         }
         .toolbar {
             // in the top bar, in line with the back arrow (a real bar item, so it always receives taps)
-            if e.status == .upcoming { ToolbarItem(placement: .topBarTrailing) { joinButton(e) } }
+            if e.status == .upcoming && !e.isPastDue {
+                ToolbarItem(placement: .topBarTrailing) { joinButton(e) }
+            } else if e.attendeeIDs.contains(store.meID) && !e.posted {
+                ToolbarItem(placement: .topBarTrailing) { AddPhotosButton(eventID: e.id, prominent: true) }
+            }
         }
     }
 
@@ -500,7 +504,7 @@ struct EventDetailView: View {
 
     private func attendees(_ e: Event) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(e.status == .upcoming ? "Who's coming (\(e.attendeeIDs.count))" : "Who took part (\(e.attendeeIDs.count))")
+            Text(e.status == .upcoming && !e.isPastDue ? "Who's coming (\(e.attendeeIDs.count))" : "Who took part (\(e.attendeeIDs.count))")
                 .font(.sectionTitle).foregroundStyle(Palette.ink)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 14) {
@@ -731,16 +735,12 @@ struct PostEventSheet: View {
 struct AddPhotosButton: View {
     @Environment(Store.self) private var store
     let eventID: String
+    /// A text button for the top bar, in the place of "Join" on an event that is over.
+    var prominent = false
     @State private var items: [PhotosPickerItem] = []
 
     var body: some View {
-        PhotosPicker(selection: $items, maxSelectionCount: 5, matching: .images) {
-            Label("Add photo", systemImage: "camera")
-                .font(.app(13, .semibold)).foregroundStyle(Palette.ink)
-                .padding(.horizontal, 12).padding(.vertical, 7)
-                .background(Palette.sand, in: Capsule())
-        }
-        .buttonStyle(.plain)
+        picker
         .onChange(of: items) {
             guard !items.isEmpty else { return }
             let picked = items
@@ -754,6 +754,24 @@ struct AddPhotosButton: View {
                 }
                 if !images.isEmpty { withAnimation { store.addPhotos(eventID, images: images) } }
             }
+        }
+    }
+
+    @ViewBuilder private var picker: some View {
+        if prominent {
+            PhotosPicker(selection: $items, maxSelectionCount: 5, matching: .images) {
+                // text only: the top bar turns a Label into just its icon
+                Text("Add photos").font(.app(15, .bold)).foregroundStyle(Palette.onPrimary).padding(.horizontal, 8)
+            }
+            .buttonStyle(.borderedProminent).tint(Palette.primary).buttonBorderShape(.capsule)
+        } else {
+            PhotosPicker(selection: $items, maxSelectionCount: 5, matching: .images) {
+                Label("Add photo", systemImage: "camera")
+                    .font(.app(13, .semibold)).foregroundStyle(Palette.ink)
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .background(Palette.sand, in: Capsule())
+            }
+            .buttonStyle(.plain)
         }
     }
 }

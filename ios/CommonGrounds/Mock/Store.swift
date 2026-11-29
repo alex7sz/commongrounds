@@ -158,7 +158,7 @@ final class Store {
     }
     // MARK: Events
     var upcomingEvents: [Event] {
-        events.filter { $0.status == .upcoming && active.contains($0.communityID) }.sorted { $0.date < $1.date }
+        events.filter { $0.status == .upcoming && $0.isVisible(to: meID) && active.contains($0.communityID) }.sorted { $0.date < $1.date }
     }
     var feedPosts: [Event] {
         events.filter { $0.posted && active.contains($0.communityID) }

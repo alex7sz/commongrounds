@@ -138,6 +138,10 @@ struct Event: Identifiable, Hashable {
     /// Set for requests and offers; nil for real events.
     var exchange: ExchangeKind? = nil
 
+    /// A planned event whose time has passed. Only the people who took part see it.
+    var isPastDue: Bool { exchange == nil && status == .upcoming && date < Date() }
+    func isVisible(to userID: String) -> Bool { !isPastDue || organizerID == userID || attendeeIDs.contains(userID) }
+
     /// People who joined, the organizer not counted.
     var joinedCount: Int { attendeeIDs.filter { $0 != organizerID }.count }
     var spotsLeft: Int? { capacity.map { max(0, $0 - joinedCount) } }
