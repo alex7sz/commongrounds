@@ -11,6 +11,7 @@ JSON is snake_case; ids are UUIDs; times are ISO 8601 with time zone. Errors: `{
 | `POST /auth/email/register` `{email, password, name}` | Create a regular email account and sign in |
 | `POST /auth/email/login` `{email, password}` | Sign in with a regular email account |
 | `POST /auth/email/verify` `{token}` | Consume a one-time email verification token |
+| `GET /auth/email/confirm?token=` | Small HTML page with a Confirm button (linked from the confirmation email; calls `POST /auth/email/verify`). Emails are only sent when `SMTP_HOST` and `REQUIRE_EMAIL_VERIFICATION=1` are set; `PUBLIC_BASE_URL` sets the link's host |
 | `POST /auth/password-reset/request` `{email}` | Send a password reset email (always returns a generic response) |
 | `POST /auth/password-reset/confirm` `{token, new_password}` | Consume a one-time password reset token |
 | `POST /auth/charity/register` `{email, password, name, legal_name, website_url, donation_url, city, demo_code?}` | Create a charity account; pending until verified, except the local-only demo code |
