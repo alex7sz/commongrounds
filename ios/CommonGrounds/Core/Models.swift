@@ -8,6 +8,7 @@ struct APIUser: Decodable {
     let name: String?
     let email: String?
     let accountType: String?
+    let photoUrl: String?
 }
 
 struct APICharity: Decodable {
@@ -31,6 +32,7 @@ struct APIParticipant: Decodable {
     let name: String?
     let role: String      // organizer | participant
     let status: String    // pending | accepted
+    let photoUrl: String?
 }
 
 struct APIImpact: Decodable {
@@ -112,6 +114,7 @@ struct APIMessage: Decodable {
     let chatId: String
     let userId: String?
     let userName: String?
+    let userPhotoUrl: String?
     let text: String
     let createdAt: Date
 }

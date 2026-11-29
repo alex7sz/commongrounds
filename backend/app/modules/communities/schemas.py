@@ -2,7 +2,9 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from app.core.storage import with_photo_url
 
 CommunityKind = Literal["city", "neighborhood", "interest"]
 
@@ -68,8 +70,11 @@ class CommunityUpdate(BaseModel):
 class MemberOut(BaseModel):
     user_id: uuid.UUID
     name: str
+    photo_url: str | None = None
     role: Literal["member", "admin"]
     joined_at: datetime
+
+    _photo = model_validator(mode="before")(classmethod(lambda cls, data: with_photo_url(data)))
 
 
 class MemberRoleUpdate(BaseModel):

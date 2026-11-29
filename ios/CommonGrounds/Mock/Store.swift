@@ -726,6 +726,16 @@ extension Store {
             profileImage = nil
             try? FileManager.default.removeItem(at: photoURL)
         }
+        if api != nil, image != nil || removeImage {
+            // Live mode: the photo also goes to the server so other people see it.
+            perform { api in
+                if let image, let jpeg = image.uploadJPEG(maxSide: 800) {
+                    let _: APIUser = try await api.upload("/me/photo", method: "PUT", jpeg: jpeg.data, width: nil, height: nil)
+                } else if removeImage {
+                    try await api.send("/me/photo", method: "DELETE")
+                }
+            }
+        }
         show("Profile saved")
     }
 }

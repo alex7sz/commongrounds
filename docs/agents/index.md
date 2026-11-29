@@ -73,8 +73,8 @@ The views were built against mock types; `Store` keeps those types and fills the
 - Screenshot the simulator: `xcrun simctl io booted screenshot out.png`.
 
 ## Known gaps (as of 2026-11-28)
-- Photos: no profile photos on the backend yet (on the phone only); no deleting/reordering photos in the app
-  (the API has DELETE); editing an offer in live mode is not supported.
+- Photos: no deleting/reordering post photos in the app (the API has DELETE); editing an offer in live mode is not
+  supported.
 - No device location yet; no map pin when creating things.
 - Needs/offers: participants are accepted immediately (the `pending` status exists but is unused).
 - No push notifications, no WebSockets (polling), no moderation, no account deletion endpoint.

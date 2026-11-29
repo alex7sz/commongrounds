@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException, Header, Request
+from fastapi import APIRouter, Depends, HTTPException, Header, Request, Response, UploadFile
 from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core import auth
 from app.core.config import settings
 from app.core.db import get_session
+from app.core.storage import get_storage, photo_url
 from app.modules.users import charity_trust as trust
 from app.modules.users.models import AuthToken, Charity, CharityReport, User
 from app.modules.users.schemas import (
@@ -283,9 +284,50 @@ def dev_login(body: DevLoginIn, session: Session = Depends(get_session)) -> Toke
     return TokenOut(access_token=auth.create_access_token(user.id), user_id=user.id)
 
 
+def _user_out(user: User) -> dict:
+    return {"id": user.id, "name": user.name, "email": user.email, "account_type": user.account_type,
+            "photo_url": photo_url(user.photo_key) if user.photo_key else None, "created_at": user.created_at}
+
+
 @router.get("/me", response_model=UserOut)
-def me(user: User = Depends(auth.current_user)) -> User:
-    return user
+def me(user: User = Depends(auth.current_user)) -> dict:
+    return _user_out(user)
+
+
+MAX_PROFILE_PHOTO_BYTES = 5 * 1024 * 1024
+
+
+@router.put("/me/photo", response_model=UserOut)
+async def set_my_photo(file: UploadFile, user: User = Depends(auth.current_user),
+                       session: Session = Depends(get_session)) -> dict:
+    """Sets (or replaces) my profile photo. JPEG/PNG/HEIC by magic bytes, at most 5 MB."""
+    from app.modules.photos.router import detect_type  # local import: photos.router imports this module's User
+
+    data = await file.read(MAX_PROFILE_PHOTO_BYTES + 1)
+    if len(data) > MAX_PROFILE_PHOTO_BYTES:
+        raise HTTPException(status_code=413, detail="Photos can be at most 5 MB")
+    detected = detect_type(data[:16])
+    if detected is None:
+        raise HTTPException(status_code=415, detail="Only JPEG, PNG or HEIC photos")
+    content_type, extension = detected
+    key = f"users/{user.id}/{uuid.uuid4()}.{extension}"
+    old = user.photo_key
+    get_storage().save(key, data, content_type)
+    user.photo_key = key
+    session.commit()
+    if old:
+        get_storage().delete(old)
+    return _user_out(user)
+
+
+@router.delete("/me/photo", status_code=204)
+def delete_my_photo(user: User = Depends(auth.current_user), session: Session = Depends(get_session)) -> Response:
+    old = user.photo_key
+    user.photo_key = None
+    session.commit()
+    if old:
+        get_storage().delete(old)
+    return Response(status_code=204)
 
 
 @router.get("/me/charity", response_model=CharityOut)

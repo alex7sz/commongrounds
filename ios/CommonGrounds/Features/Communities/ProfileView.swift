@@ -85,7 +85,14 @@ struct ProfileView: View {
 
     private var hero: some View {
         Group {
-            if let photo = (isMe ? store.profileImage : nil) ?? person.avatarImage {
+            if let photo = isMe ? store.profileImage : nil {
+                Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill()).clipShape(Circle())
+            } else if let url = person.photoURL {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image { image.resizable().scaledToFill() } else { Palette.line }
+                }
+                .clipShape(Circle())
+            } else if let photo = person.avatarImage {
                 Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill()).clipShape(Circle())
             } else {
                 Text(person.initials).font(.app(50, .heavy)).foregroundStyle(.white)
