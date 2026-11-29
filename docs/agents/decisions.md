@@ -95,6 +95,15 @@ Agent:
 
 ## 2026-11-28: earlier
 - Monorepo, modular FastAPI monolith, Flyway SQL migrations, hand-written SQLAlchemy models, PostGIS.
+- **Call for people (2026-11-28):** an organizer can send a reminder when too few people joined. It lives on
+  the event row (`reminder_at`, `reminder_message`), not in a news table, so the feed stays "derived from
+  events". It is shown only while true (planned, not started, spots left) and can be sent once per 24 h. Only
+  planned events can be edited, and capacity cannot drop below the joined count. No push for reminders yet.
+- **Requests and offers join the newsfeed (2026-11-28):** a request or offer that is `done` can be posted like a
+  finished event (caption, story, photos, edit afterwards), and an open request can call for helpers (same
+  reminder as events). The iOS app maps them to `Store.exchangePosts` (live mode only), kept out of the Events tab.
+  In live mode "Mark as fulfilled" / "Handed over" now set the status to `done`; posting is then done from the
+  newsfeed's Post news button. Mock (email preview) mode does not post requests and offers yet.
 - Sign in with Apple is the only real login; the backend issues its own HS256 JWT (7 days).
 - No home location is stored for users (privacy); search uses the phone's location.
 - "Anyone can join anything": distance only ranks recommendations.

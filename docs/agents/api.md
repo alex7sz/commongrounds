@@ -36,9 +36,13 @@ JSON is snake_case; ids are UUIDs; times are ISO 8601 with time zone. Errors: `{
 | `GET /events/{id}` | One post |
 | `POST /events/{id}/join`, `/leave` | 204; 409 if full / not open / organizer leaving |
 | `PATCH /events/{id}/status` `{status}` | Organizer only; allowed values depend on kind |
-| `POST /events/{id}/post` `{caption?, story?, impacts: [{tag, amount}]}` | Organizer; event must have `took_place`; puts it in the feed |
+| `PATCH /events/{id}` `{name?, description?, starts_at?, place?, lat?+lon?, type?, capacity?}` | Organizer edits a planned event; only sent fields change, `null` clears; 409 if not a planned event, 422 if capacity is below the joined count |
+| `POST /events/{id}/reminder` `{message?}` | Organizer "calls for people" (message ≤ 280) for a planned event or an open request (not offers): it shows in `/news`. 409 if not planned/open / started / full / a reminder was sent in the last 24 h. `EventOut` has `reminder_at`, `reminder_message`, `spots_left` |
+| `DELETE /events/{id}/reminder` | 204; organizer removes the reminder |
+| `POST /events/{id}/post` `{caption?, story?, impacts: [{tag, amount}]}` | Organizer; the post must be finished (event `took_place`, request or offer `done`); puts it in the feed |
+| `PATCH /events/{id}/post` `{caption?, story?, impacts: [{tag, amount}]}` | Organizer edits an already posted event: caption, story and impacts are replaced by what is sent; `posted_at` stays; 409 if not posted yet |
 | `PUT` / `DELETE /events/{id}/reactions/{party,heart,wow}` | 204; PUT needs membership |
-| `GET /news` | Posted events in my communities, newest post first |
+| `GET /news` | Posted events plus active reminders ("needs people") in my communities, newest first; a reminder card has `posted_at = null`. The iOS app builds its feed from `GET /events` with the same rule instead |
 | `GET /impact-tags` | `[{slug, name, unit}]` |
 | `GET /chats` | My chats (event, community, direct) with `members`, `last_message`, `unread` |
 | `POST /chats/direct` `{user_id}` | Get or create the private chat with that user |
@@ -47,6 +51,7 @@ JSON is snake_case; ids are UUIDs; times are ISO 8601 with time zone. Errors: `{
 | `POST /chats/{id}/messages` `{text}` | 201 message; also marks the chat read for me; pushes an APNs alert to the other members' registered devices when APNs is configured |
 | `POST /chats/{id}/read` | 204; unread = messages from others after this |
 | `POST /events/{id}/photos` (multipart `file`, optional `width`, `height`) | 201 `{id, url, uploaded_by, width, height, position, created_at}`; participants (offers: owner) |
+| `PUT /events/{id}/photos/order` `{ids: [photo ids]}` | 204; organizer only; `ids` must list every photo of the post exactly once (else 422); the first is the cover |
 | `DELETE /photos/{id}` | 204; uploader or organizer |
 | `WS /chats/{id}/socket?token=` | Live chat stream; sends `message` and ephemeral `typing` events. Reconnect clients and use HTTP history to recover missed messages. |
 | `POST /notifications/device-token` `{token, platform: "ios"}` | Register an APNs device token for chat pushes (204); moves the token away from any other user |

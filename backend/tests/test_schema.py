@@ -79,19 +79,22 @@ def test_status_must_match_kind(db):
     )
 
 
-def test_only_events_that_took_place_can_be_posted(db):
+def test_only_finished_posts_can_be_posted(db):
     c = _community(db)
     planned = _event(db, c)
-    need = _event(db, c, kind="need")
+    open_need = _event(db, c, kind="need")
     done = _event(db, c, status="took_place")
-    for e in (planned, need):
+    done_need = _event(db, c, kind="need", status="done")
+    done_offer = _event(db, c, kind="offer", status="done")
+    for e in (planned, open_need):
         _reject(
             db,
             "UPDATE events SET posted_at = now() WHERE id = :e",
             {"e": e},
-            constraint="events_posted_only_after_it_took_place",
+            constraint="events_posted_only_when_finished",
         )
-    _accept(db, "UPDATE events SET posted_at = now() WHERE id = :e", {"e": done})
+    for e in (done, done_need, done_offer):
+        _accept(db, "UPDATE events SET posted_at = now() WHERE id = :e", {"e": e})
 
 
 def test_capacity_zero_rejected(db):

@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import text
@@ -13,8 +14,10 @@ from app.modules.events.schemas import (
     EventOut,
     EventPost,
     EventStatusUpdate,
+    EventUpdate,
     Kind,
     Reaction,
+    ReminderIn,
 )
 from app.modules.photos.router import photo_out
 from app.modules.users.models import User
@@ -25,7 +28,12 @@ router = APIRouter()
 _COLUMNS = """
     e.id, e.community_id, e.kind, e.name, e.description, e.starts_at, e.place, e.type, e.status,
     e.capacity, e.created_at, e.created_by AS organizer_id,
-    e.posted_at, e.caption, e.story,
+    e.posted_at, e.caption, e.story, e.reminder_at, e.reminder_message,
+    CASE WHEN e.capacity IS NULL THEN NULL
+         ELSE e.capacity - (SELECT count(*) FROM event_participants sp
+                             WHERE sp.event_id = e.id AND sp.role = 'participant'
+                               AND sp.status = 'accepted')
+    END AS spots_left,
     EXISTS(SELECT 1 FROM charities ch WHERE ch.user_id = e.created_by
             AND ch.verification_status = 'verified') AS organizer_is_charity,
     ST_Y(e.location::geometry) AS lat, ST_X(e.location::geometry) AS lon,
@@ -56,6 +64,20 @@ _COLUMNS = """
                               ORDER BY ph.position, ph.created_at), '[]')
        FROM photos ph WHERE ph.event_id = e.id) AS photos
 """
+
+
+# A "call for people" card is shown in the newsfeed only while it is still true: the event is planned,
+# has not started and has spots left. Shared with the news router.
+ACTIVE_REMINDER = """(
+    e.reminder_at IS NOT NULL
+    AND ((e.kind = 'event' AND e.status = 'planned') OR (e.kind = 'need' AND e.status = 'open'))
+    AND (e.starts_at IS NULL OR e.starts_at > now())
+    AND (e.capacity IS NULL OR e.capacity > (
+        SELECT count(*) FROM event_participants sp
+         WHERE sp.event_id = e.id AND sp.role = 'participant' AND sp.status = 'accepted'))
+)"""
+
+REMINDER_COOLDOWN_HOURS = 24
 
 
 def select_events(
@@ -156,6 +178,46 @@ def create_event(
         {"e": event_id, "u": user.id},
     )
     session.execute(text("INSERT INTO chats (kind, event_id) VALUES ('event', :e)"), {"e": event_id})
+    result = _get_event_or_404(session, event_id, user.id)
+    session.commit()
+    return result
+
+
+_EDITABLE = ("name", "description", "starts_at", "place", "type", "capacity")
+
+
+@router.patch("/events/{event_id}", response_model=EventOut)
+def update_event(
+    event_id: uuid.UUID,
+    body: EventUpdate,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Organizer edits a planned event. Only the fields that were sent change."""
+    event = _get_event_or_404(session, event_id, user.id)
+    if not _is_organizer(session, event_id, user.id):
+        raise HTTPException(status_code=403, detail="Only the organizer can edit the event")
+    if event["kind"] != "event" or event["status"] != "planned":
+        raise HTTPException(status_code=409, detail="Only a planned event can be edited")
+    sent = body.model_fields_set
+    if body.capacity is not None:
+        joined = sum(1 for p in event["participants"] if p["role"] == "participant")
+        if body.capacity < joined:
+            raise HTTPException(
+                status_code=422, detail=f"{joined} people already joined, capacity cannot be lower"
+            )
+    sets = [f"{column} = :{column}" for column in _EDITABLE if column in sent]
+    params: dict = {column: getattr(body, column) for column in _EDITABLE if column in sent}
+    if "lat" in sent:
+        sets.append(
+            "location = CASE WHEN CAST(:lat AS float8) IS NULL THEN NULL ELSE "
+            "ST_SetSRID(ST_MakePoint(CAST(:lon AS float8), CAST(:lat AS float8)), 4326)::geography END"
+        )
+        params.update(lat=body.lat, lon=body.lon)
+    if sets:
+        session.execute(
+            text(f"UPDATE events SET {', '.join(sets)} WHERE id = :e"), {**params, "e": event_id}
+        )
     result = _get_event_or_404(session, event_id, user.id)
     session.commit()
     return result
@@ -291,8 +353,9 @@ def post_event(
     event = _get_event_or_404(session, event_id, user.id)
     if not _is_organizer(session, event_id, user.id):
         raise HTTPException(status_code=403, detail="Only the organizer can post the event")
-    if event["kind"] != "event" or event["status"] != "took_place":
-        raise HTTPException(status_code=409, detail="Only an event that took place can be posted")
+    # An event is finished when it took place, a request or offer when it is done.
+    if event["status"] != ("took_place" if event["kind"] == "event" else "done"):
+        raise HTTPException(status_code=409, detail="Only a finished event, request or offer can be posted")
     if event["posted_at"] is not None:
         raise HTTPException(status_code=409, detail="The event is already posted")
     tags = dict(session.execute(text("SELECT slug, id FROM impact_tags")).all())
@@ -316,6 +379,93 @@ def post_event(
     result = _get_event_or_404(session, event_id, user.id)
     session.commit()
     return result
+
+
+@router.patch("/events/{event_id}/post", response_model=EventOut)
+def edit_post(
+    event_id: uuid.UUID,
+    body: EventPost,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """The organizer changes the news post of an event: caption, story and impact are replaced by what is sent."""
+    event = _get_event_or_404(session, event_id, user.id)
+    if not _is_organizer(session, event_id, user.id):
+        raise HTTPException(status_code=403, detail="Only the organizer can edit the post")
+    if event["posted_at"] is None:
+        raise HTTPException(status_code=409, detail="The event is not posted yet")
+    tags = dict(session.execute(text("SELECT slug, id FROM impact_tags")).all())
+    unknown = sorted({i.tag for i in body.impacts} - set(tags))
+    if unknown:
+        raise HTTPException(status_code=422, detail=f"Unknown impact tags: {', '.join(unknown)}")
+    session.execute(
+        text("UPDATE events SET caption = :caption, story = :story WHERE id = :e"),
+        {"caption": body.caption, "story": body.story, "e": event_id},
+    )
+    session.execute(text("DELETE FROM event_impact_tags WHERE event_id = :e"), {"e": event_id})
+    for impact in body.impacts:
+        session.execute(
+            text(
+                "INSERT INTO event_impact_tags (event_id, tag_id, amount) VALUES (:e, :t, :a) "
+                "ON CONFLICT (event_id, tag_id) DO UPDATE SET amount = EXCLUDED.amount"
+            ),
+            {"e": event_id, "t": tags[impact.tag], "a": impact.amount},
+        )
+    result = _get_event_or_404(session, event_id, user.id)
+    session.commit()
+    return result
+
+
+@router.post("/events/{event_id}/reminder", response_model=EventOut)
+def send_reminder(
+    event_id: uuid.UUID,
+    body: ReminderIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Organizer calls for more people: the event shows as a card in the community newsfeed."""
+    event = _get_event_or_404(session, event_id, user.id)
+    if not _is_organizer(session, event_id, user.id):
+        raise HTTPException(status_code=403, detail="Only the organizer can send a reminder")
+    if (event["kind"], event["status"]) not in (("event", "planned"), ("need", "open")):
+        raise HTTPException(status_code=409, detail="Only a planned event or an open request can send a reminder")
+    if event["starts_at"] is not None and event["starts_at"] <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=409, detail="The event already started")
+    if event["spots_left"] is not None and event["spots_left"] <= 0:
+        raise HTTPException(status_code=409, detail="The event is full")
+    recent = session.execute(
+        text(
+            "SELECT 1 FROM events WHERE id = :e AND reminder_at > "
+            f"now() - interval '{REMINDER_COOLDOWN_HOURS} hours'"
+        ),
+        {"e": event_id},
+    ).first()
+    if recent:
+        raise HTTPException(status_code=409, detail="A reminder was sent in the last 24 hours")
+    session.execute(
+        text("UPDATE events SET reminder_at = now(), reminder_message = :m WHERE id = :e"),
+        {"m": body.message, "e": event_id},
+    )
+    result = _get_event_or_404(session, event_id, user.id)
+    session.commit()
+    return result
+
+
+@router.delete("/events/{event_id}/reminder", status_code=204)
+def clear_reminder(
+    event_id: uuid.UUID,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> Response:
+    _get_event_or_404(session, event_id, user.id)
+    if not _is_organizer(session, event_id, user.id):
+        raise HTTPException(status_code=403, detail="Only the organizer can remove the reminder")
+    session.execute(
+        text("UPDATE events SET reminder_at = NULL, reminder_message = NULL WHERE id = :e"),
+        {"e": event_id},
+    )
+    session.commit()
+    return Response(status_code=204)
 
 
 @router.put("/events/{event_id}/reactions/{reaction}", status_code=204)
