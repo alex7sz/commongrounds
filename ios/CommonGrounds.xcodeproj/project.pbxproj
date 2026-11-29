@@ -32,6 +32,7 @@
 		6D80FEDD617A4677E73ACB11 /* WantedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62B735D5A4A882DD8FDC79A0 /* WantedView.swift */; };
 		71E2645A05096C7FD82C1BC7 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B04E9FF55ED8E72868C3DB2 /* AppConfig.swift */; };
 		739F0514047D7A09274D110B /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1210FFA2C5DF1374F82327B5 /* Notifications.swift */; };
+		749A001DF69F338D4C981AD8 /* CommunityPageContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9282B0CBF88B3D35E871C04 /* CommunityPageContent.swift */; };
 		7B85F0DABD229357E3DE8DCC /* WalkthroughUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03B88FEDD825EACD43DFA936 /* WalkthroughUITests.swift */; };
 		7D58F9E008C830D77B8F2A7C /* Geist-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0F85A7EE2D786B3272F32E6C /* Geist-ExtraBold.ttf */; };
 		81DD30AC7107126CD2644E20 /* EventFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29B01629DA23678CB6CE21CE /* EventFormView.swift */; };
@@ -59,6 +60,7 @@
 		E1FC4198AD78E99AFE087C76 /* MockData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B3B40D4A0629D5154B99033 /* MockData.swift */; };
 		E721E6493664F6771B119A2A /* Backend.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7059538A5593C6CAC659D29 /* Backend.swift */; };
 		F177BCC7841B4A585CEE0BDB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 450F52DAE4457395591145C8 /* Assets.xcassets */; };
+		F6FBF108C4B938453398EE7A /* CommunityPageContentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 647479A30C6EA9DC47ECEE47 /* CommunityPageContentTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -105,6 +107,7 @@
 		59D60619DC9C6858D74AB57D /* ChatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatsView.swift; sourceTree = "<group>"; };
 		61E0D2435ECFE18AFC2B4910 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		62B735D5A4A882DD8FDC79A0 /* WantedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WantedView.swift; sourceTree = "<group>"; };
+		647479A30C6EA9DC47ECEE47 /* CommunityPageContentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityPageContentTests.swift; sourceTree = "<group>"; };
 		694CB41A1230FC56A165EF71 /* CommonGrounds.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CommonGrounds.entitlements; sourceTree = "<group>"; };
 		713F452D8322FF8568F62877 /* OfferedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfferedView.swift; sourceTree = "<group>"; };
 		7AECC1EA3A2C3AF0D1EDA95B /* TopHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopHeader.swift; sourceTree = "<group>"; };
@@ -124,6 +127,7 @@
 		B0C774C6766DF951542D0A7C /* CommonGroundsUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CommonGroundsUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B0E7EE35FE65A098C65D1F15 /* OpensProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpensProfile.swift; sourceTree = "<group>"; };
 		B7059538A5593C6CAC659D29 /* Backend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Backend.swift; sourceTree = "<group>"; };
+		B9282B0CBF88B3D35E871C04 /* CommunityPageContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityPageContent.swift; sourceTree = "<group>"; };
 		C07B91C5E7B35561862F9CBE /* ManageCommunityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManageCommunityView.swift; sourceTree = "<group>"; };
 		C6FAA646FCF37DC93C6D55C8 /* CommunityDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityDetailView.swift; sourceTree = "<group>"; };
 		C70752ECB3F773C80EF5A519 /* CommonGroundsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommonGroundsApp.swift; sourceTree = "<group>"; };
@@ -210,6 +214,7 @@
 			isa = PBXGroup;
 			children = (
 				2D2CB6B1DDA5F785240AFF7F /* APIClientTests.swift */,
+				647479A30C6EA9DC47ECEE47 /* CommunityPageContentTests.swift */,
 				E4EE4B9D3D205D5172277D24 /* GeoJSONShapeTests.swift */,
 				7E7EF6BEDE62101AB184A6F8 /* MembershipRaceTests.swift */,
 				24E05FA9E15501FD485C27A7 /* PastEventVisibilityTests.swift */,
@@ -315,6 +320,7 @@
 			children = (
 				C6FAA646FCF37DC93C6D55C8 /* CommunityDetailView.swift */,
 				1B54C769DBAB3F67F14E336B /* CommunityFinderView.swift */,
+				B9282B0CBF88B3D35E871C04 /* CommunityPageContent.swift */,
 				7DE7E32848EE8A3C82A350BC /* CreateCommunityView.swift */,
 				C07B91C5E7B35561862F9CBE /* ManageCommunityView.swift */,
 				B0E7EE35FE65A098C65D1F15 /* OpensProfile.swift */,
@@ -446,7 +452,6 @@
 				};
 			};
 			buildConfigurationList = 92640BD419C982B3B0E70222 /* Build configuration list for PBXProject "CommonGrounds" */;
-			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -456,6 +461,7 @@
 			mainGroup = 8BAE8C86821B0D0EB9ECF758;
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
+			productRefGroup = 498789FB558B32E06923315D /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -498,6 +504,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				382F8D911F793F404200AE3E /* APIClientTests.swift in Sources */,
+				F6FBF108C4B938453398EE7A /* CommunityPageContentTests.swift in Sources */,
 				4D14FA6C0C3674F689D8EDAB /* GeoJSONShapeTests.swift in Sources */,
 				09D4DCDFCFF6FD411A808C8E /* MembershipRaceTests.swift in Sources */,
 				A4C804FC749EBE1A6720DFCE /* PastEventVisibilityTests.swift in Sources */,
@@ -519,6 +526,7 @@
 				AE9DEAA81752ADA454A38666 /* CommunityAdmin.swift in Sources */,
 				380D8C6B8B1E2BAD5BCA11ED /* CommunityDetailView.swift in Sources */,
 				8AF49E5FC332529F70F7A37C /* CommunityFinderView.swift in Sources */,
+				749A001DF69F338D4C981AD8 /* CommunityPageContent.swift in Sources */,
 				B644011EEF64351434297558 /* Components.swift in Sources */,
 				17CEBF6FB282DA585B463996 /* CreateCommunityView.swift in Sources */,
 				B4421262D6F4884F6139D7AA /* DistrictBoundaries.swift in Sources */,
