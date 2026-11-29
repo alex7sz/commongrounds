@@ -80,6 +80,16 @@ def main() -> None:
     assert bob_id in {p["id"] for p in mine[event["id"]]["participants"]}
     step("create event, join it, list my events")
 
+    edited = call("PATCH", f"/events/{event['id']}", ada, json={"name": "Smoke clean-up (edited)", "capacity": 4})
+    assert edited["name"].endswith("(edited)") and edited["spots_left"] == 3
+    reminded = call("POST", f"/events/{event['id']}/reminder", ada, json={"message": "Join us!"})
+    assert reminded["reminder_at"] and reminded["reminder_message"] == "Join us!"
+    assert event["id"] in {e["id"] for e in call("GET", "/news", bob)}
+    call("PATCH", f"/events/{event['id']}", bob, expect=403, json={"name": "nope"})
+    call("DELETE", f"/events/{event['id']}/reminder", ada, expect=204)
+    assert event["id"] not in {e["id"] for e in call("GET", "/news", bob)}
+    step("edit event, call for people: reminder card in the newsfeed, remove it")
+
     chat_id = event["chat_id"]
     call("POST", f"/chats/{chat_id}/messages", bob, expect=201, json={"text": "I'll bring gloves"})
     chats = {c["id"]: c for c in call("GET", "/chats", ada)}
@@ -96,6 +106,10 @@ def main() -> None:
         "impacts": [{"tag": "litter-bags", "amount": 9}],
     })
     assert posted["posted_at"]
+    reposted = call("PATCH", f"/events/{event['id']}/post", ada, json={
+        "caption": "9 bags, edited", "story": "Thanks everyone!", "impacts": [{"tag": "litter-bags", "amount": 9}],
+    })
+    assert reposted["caption"].endswith("edited") and reposted["posted_at"] == posted["posted_at"]
     assert event["id"] in {e["id"] for e in call("GET", "/news", bob)}
     call("PUT", f"/events/{event['id']}/reactions/party", bob, expect=204)
     reacted = call("GET", f"/events/{event['id']}", bob)

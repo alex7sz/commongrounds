@@ -86,6 +86,7 @@ struct WantedDetailView: View {
     @Environment(Store.self) private var store
     let wantedID: String
     @State private var showEdit = false
+    @State private var showReminder = false
 
     var body: some View {
         if let s = store.wanted.first(where: { $0.id == wantedID }) {
@@ -148,6 +149,14 @@ struct WantedDetailView: View {
                             PrimaryButton(title: "Edit request", symbol: "pencil", filled: false) { showEdit = true }
                             if !s.isFulfilled {
                                 PrimaryButton(title: "Mark as fulfilled", symbol: "checkmark.seal.fill") { withAnimation { store.markFulfilled(s.id) } }
+                                // Live mode: tell the whole community in the newsfeed that more helpers are needed.
+                                if let post = store.event(s.id) {
+                                    if post.hasActiveReminder {
+                                        PrimaryButton(title: "Remove call for helpers", symbol: "megaphone", filled: false) { store.clearReminder(s.id) }
+                                    } else if !post.isFull {
+                                        PrimaryButton(title: "Call for more helpers", symbol: "megaphone.fill", filled: false) { showReminder = true }
+                                    }
+                                }
                             }
                             if !s.pendingHelperIDs.isEmpty && !s.isFulfilled {
                                 VStack(alignment: .leading, spacing: 10) {
@@ -206,6 +215,7 @@ struct WantedDetailView: View {
             }
 
             .navigationDestination(isPresented: $showEdit) { CreateWantedView(editingID: s.id) }
+            .sheet(isPresented: $showReminder) { if let post = store.event(s.id) { ReminderSheet(event: post) } }
         }
     }
 

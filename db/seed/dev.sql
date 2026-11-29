@@ -265,6 +265,10 @@ INSERT INTO events (id, community_id, kind, name, description, starts_at, place,
      'other', 'open', 3, '5eed0000-0000-4000-8000-000000000007')
 ON CONFLICT DO NOTHING;
 
+-- The garden day (capacity 20) is still looking for people: shows as a reminder card in the newsfeed.
+UPDATE events SET reminder_at = now() - interval '2 hours', reminder_message = 'We still need a few more hands!'
+ WHERE id = '5eed0000-0000-4000-8000-000000000203' AND reminder_at IS NULL;
+
 -- Newsfeed: posted events with caption, story and impact
 UPDATE events SET posted_at = v.posted_at, caption = v.caption, story = v.story
 FROM (VALUES

@@ -1,6 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Response, UploadFile
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -93,6 +94,37 @@ async def upload_photo(
     ).mappings().one()
     session.commit()
     return photo_out(dict(row))
+
+
+class PhotoOrder(BaseModel):
+    ids: list[uuid.UUID]
+
+
+@router.put("/events/{event_id}/photos/order", status_code=204)
+def reorder_photos(
+    event_id: uuid.UUID,
+    body: PhotoOrder,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> Response:
+    """The organizer sets the photo order: `ids` must be exactly the post's photos. The first is the cover."""
+    post = session.execute(
+        text("SELECT created_by FROM events WHERE id = :e"), {"e": event_id}
+    ).mappings().first()
+    if post is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    if post["created_by"] != user.id:
+        raise HTTPException(status_code=403, detail="Only the organizer can reorder photos")
+    existing = {r[0] for r in session.execute(text("SELECT id FROM photos WHERE event_id = :e"), {"e": event_id})}
+    if len(body.ids) != len(set(body.ids)) or set(body.ids) != existing:
+        raise HTTPException(status_code=422, detail="ids must list each photo of the event exactly once")
+    for position, photo_id in enumerate(body.ids):
+        session.execute(
+            text("UPDATE photos SET position = :p WHERE id = :id AND event_id = :e"),
+            {"p": position, "id": photo_id, "e": event_id},
+        )
+    session.commit()
+    return Response(status_code=204)
 
 
 @router.delete("/photos/{photo_id}", status_code=204)

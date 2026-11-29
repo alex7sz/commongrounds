@@ -21,7 +21,9 @@ struct EventFilter: Equatable {
     var day: Date? = nil
     /// Only events organized by a verified charity.
     var charityOnly = false
-    var count: Int { (when == .any ? 0 : 1) + (day == nil ? 0 : 1) + (charityOnly ? 1 : 0) }
+    /// Only events that are over and that you organized or joined (to look back and add photos).
+    var pastOnly = false
+    var count: Int { (when == .any ? 0 : 1) + (day == nil ? 0 : 1) + (charityOnly ? 1 : 0) + (pastOnly ? 1 : 0) }
 }
 
 struct EventsView: View {
@@ -47,7 +49,11 @@ struct EventsView: View {
 
     private var events: [Event] {
         let now = Date(), cal = Calendar.current
-        var list = store.events.filter { $0.status == .upcoming && store.active.contains($0.communityID) }
+        var list = store.events.filter {
+            guard store.active.contains($0.communityID) else { return false }
+            if filter.pastOnly { return $0.status != .upcoming && ($0.organizerID == store.meID || $0.attendeeIDs.contains(store.meID)) }
+            return $0.status == .upcoming
+        }
         switch scope {
         case 1: list = list.filter { $0.attendeeIDs.contains(store.meID) }
         case 2: list = list.filter { $0.organizerID == store.meID }
@@ -63,6 +69,7 @@ struct EventsView: View {
         case .week: list = list.filter { $0.date <= cal.date(byAdding: .day, value: 7, to: now)! }
         case .month: list = list.filter { $0.date <= cal.date(byAdding: .day, value: 30, to: now)! }
         }
+        if filter.pastOnly { return list.sorted { $0.date > $1.date } }   // newest first
         switch scope == 0 ? sort : .soonest {
         case .forYou:
             // events that match what I picked at sign-up first (most matches), then the soonest
@@ -74,6 +81,14 @@ struct EventsView: View {
         }
     }
 
+    /// Under "I'm going" and "I'm planning": events that are over (done or cancelled), newest first.
+    private var pastEvents: [Event] {
+        guard scope != 0, !filter.pastOnly else { return [] }
+        var list = store.events.filter { $0.status != .upcoming && store.active.contains($0.communityID) }
+        list = scope == 1 ? list.filter { $0.attendeeIDs.contains(store.meID) } : list.filter { $0.organizerID == store.meID }
+        return list.sorted { $0.date > $1.date }
+    }
+
     var body: some View {
         NavigationStack {
             ScreenFrame {
@@ -82,7 +97,7 @@ struct EventsView: View {
                         controls
                         ScrollView {
                             LazyVStack(spacing: 14) {
-                                if events.isEmpty {
+                                if events.isEmpty && pastEvents.isEmpty {
                                     switch scope {
                                     case 1: EmptyState(symbol: "calendar", title: "Not going anywhere yet", message: "Join an event to see it here.")
                                     case 2: EmptyState(symbol: "megaphone", title: "Nothing planned yet", message: "Tap + to organize something for your neighbors.")
@@ -93,6 +108,11 @@ struct EventsView: View {
                                 ForEach(events) { e in
                                     EventCard(eventID: e.id, distance: sort == .nearest ? String(format: "%.1f km", km(e)) : nil,
                                               forYou: scope == 0 ? store.matches(event: e).first : nil)
+                                }
+                                if !pastEvents.isEmpty {
+                                    Text("Past events").font(.sectionTitle).foregroundStyle(Palette.ink)
+                                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 10)
+                                    ForEach(pastEvents) { e in EventCard(eventID: e.id) }
                                 }
                             }
                             .padding(.top, 2).padding(.bottom, 80)
@@ -105,7 +125,7 @@ struct EventsView: View {
                 .onScrollActivity($scrolling)
             }
             .navigationDestination(for: String.self) { EventDetailView(eventID: $0) }
-            .navigationDestination(isPresented: $showCreate) { CreateEventView() }
+            .navigationDestination(isPresented: $showCreate) { EventFormView() }
             #if DEBUG
             // `-openEvent <id>` / `-openEventFilter YES` (simulator checks)
             .navigationDestination(item: $debugEvent) { EventDetailView(eventID: $0) }
@@ -131,6 +151,7 @@ struct EventsView: View {
             if sort != defaultSort { Pill(text: sort.rawValue, symbol: sort.symbol) }
             if filter.when != .any { Pill(text: filter.when.rawValue, symbol: "clock") }
             if filter.charityOnly { Pill(text: "Charity", symbol: "heart.fill") }
+            if filter.pastOnly { Pill(text: "My past events", symbol: "clock.arrow.circlepath") }
             if let day = filter.day { Pill(text: day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)), symbol: "calendar") }
         }
     }
@@ -163,6 +184,11 @@ struct EventsView: View {
                     }
                 }
             }
+            FieldLabel(title: "Show") {
+                FlowLayout(spacing: 8) {
+                    FilterChip(title: "My past events", symbol: "clock.arrow.circlepath", selected: filter.pastOnly) { filter.pastOnly.toggle() }
+                }
+            }
             FieldLabel(title: "Organizer") {
                 FlowLayout(spacing: 8) {
                     FilterChip(title: "Charity events only", symbol: "heart.fill", selected: filter.charityOnly) { filter.charityOnly.toggle() }
@@ -170,12 +196,27 @@ struct EventsView: View {
             }
             if showCalendar {
                 DatePicker("", selection: Binding(get: { filter.day ?? Date() }, set: { filter.day = $0; filter.when = .any }),
-                           in: Date()..., displayedComponents: .date)
+                           in: filter.pastOnly ? Date.distantPast...Date() : Date()...Date.distantFuture, displayedComponents: .date)
                     .datePickerStyle(.graphical).labelsHidden().tint(Palette.primary)
             }
         }
         .padding(16).frame(width: 330)
         .presentationCompactAdaptation(.popover)
+    }
+}
+
+/// The big picture of an event: its first photo (the cover), or a colored banner with the type's icon.
+struct EventCover: View {
+    let event: Event
+    var body: some View {
+        if let first = event.photos.first {
+            Color.clear.overlay { PhotoTileView(tile: first) }.clipped()
+        } else {
+            ZStack {
+                LinearGradient(colors: [event.type.gradient.0, event.type.gradient.1], startPoint: .topLeading, endPoint: .bottomTrailing)
+                Image(systemName: event.type.symbol).font(.system(size: 64, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
+            }
+        }
     }
 }
 
@@ -195,7 +236,7 @@ struct EventCard: View {
                 NavigationLink(value: e.id) {
                     VStack(alignment: .leading, spacing: 0) {
                         ZStack {
-                            FilledImage(name: e.coverName)
+                            EventCover(event: e)
                             LinearGradient(colors: [.black.opacity(0.35), .clear, .black.opacity(0.15)], startPoint: .top, endPoint: .bottom)
                             VStack {
                                 HStack(alignment: .top) {
@@ -271,15 +312,24 @@ struct EventDetailView: View {
     @Environment(Store.self) private var store
     let eventID: String
     @State private var showPost = false
+    @State private var showEdit = false
+    @State private var showReminder = false
+    /// "Mark as done & post" was tapped: the post sheet opens once the event really is completed.
+    @State private var postWhenCompleted = false
 
     var body: some View {
         if let e = store.event(eventID) {
             Group {
-                if e.posted { newsDetail(e) } else { eventDetail(e) }
+                if e.posted { newsDetail(e) } else if e.exchange != nil { requestDetail(e) } else { eventDetail(e) }
             }
             .background(Palette.cream)
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showPost) { PostEventSheet(event: e) }
+            .sheet(isPresented: $showReminder) { ReminderSheet(event: e) }
+            .navigationDestination(isPresented: $showEdit) { EventFormView(editing: e) }
+            .onChange(of: e.status) {
+                if postWhenCompleted && e.status == .completed { postWhenCompleted = false; showPost = true }
+            }
         }
     }
 
@@ -324,6 +374,9 @@ struct EventDetailView: View {
                         mapView(e)
                     }
 
+                    if e.organizerID == store.meID {
+                        PrimaryButton(title: "Edit post", symbol: "pencil", filled: false) { showPost = true }
+                    }
                     if going {
                         PrimaryButton(title: "Open event chat", symbol: "bubble.left.and.bubble.right.fill", filled: false) { store.openChat(e.chatID) }
                     } else {
@@ -361,6 +414,8 @@ struct EventDetailView: View {
             Text(e.title).font(.screenTitle).foregroundStyle(Palette.ink)
             infoRows(e)
             Text(e.details).font(.app(16)).foregroundStyle(Palette.ink).lineSpacing(4)
+            if !e.photos.isEmpty { PhotoCarousel(event: e) }
+            photoRow(e, canAdd: e.attendeeIDs.contains(store.meID))
             mapView(e)
             attendees(e)
             actions(e)
@@ -368,6 +423,36 @@ struct EventDetailView: View {
         .toolbar {
             // in the top bar, in line with the back arrow (a real bar item, so it always receives taps)
             if e.status == .upcoming { ToolbarItem(placement: .topBarTrailing) { joinButton(e) } }
+        }
+    }
+
+    /// A request that calls for helpers (opened from its newsfeed card). It has no date; people offer to help.
+    private func requestDetail(_ e: Event) -> some View {
+        let helping = e.attendeeIDs.contains(store.meID)
+        let mine = e.organizerID == store.meID
+        return DetailScaffold {
+            hero(e)
+        } content: {
+            Text(e.title).font(.screenTitle).foregroundStyle(Palette.ink)
+            if !e.reminderMessage.isEmpty {
+                Text(e.reminderMessage).font(.app(17, .semibold)).foregroundStyle(Palette.ink).lineSpacing(3)
+            }
+            if e.place != "To be announced" { InfoRow(symbol: "mappin.and.ellipse", text: e.place) }
+            InfoRow(symbol: "person.2", text: e.spotsLeft.map { "\($0) more \($0 == 1 ? "helper" : "helpers") needed" } ?? "Everyone can help")
+            Text(e.details).font(.app(16)).foregroundStyle(Palette.ink).lineSpacing(4)
+            attendees(e)
+            VStack(spacing: 10) {
+                if mine {
+                    if e.hasActiveReminder {
+                        PrimaryButton(title: "Remove call for helpers", symbol: "megaphone", filled: false) { store.clearReminder(e.id) }
+                    } else if e.status == .upcoming && !e.isFull {
+                        PrimaryButton(title: "Call for helpers", symbol: "megaphone.fill", filled: false) { showReminder = true }
+                    }
+                } else if e.status == .upcoming {
+                    PrimaryButton(title: helping ? "You're helping" : "I can help", symbol: helping ? "checkmark" : "person.badge.plus",
+                                  filled: !helping) { store.toggleAttend(e.id) }
+                }
+            }
         }
     }
 
@@ -388,7 +473,7 @@ struct EventDetailView: View {
 
     private func hero(_ e: Event) -> some View {
         ZStack(alignment: .bottomLeading) {
-            FilledImage(name: e.coverName)
+            EventCover(event: e)
             LinearGradient(colors: [.black.opacity(0.35), .clear, .black.opacity(0.15)], startPoint: .top, endPoint: .bottom)
         }
     }
@@ -436,8 +521,27 @@ struct EventDetailView: View {
         let organizer = e.organizerID == store.meID
         VStack(spacing: 10) {
             if e.status == .upcoming {
+                if organizer && e.date < Date() {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Did it happen?").font(.app(16, .bold)).foregroundStyle(Palette.ink)
+                        Text("Mark it as done and share how it went with your community.")
+                            .font(.app(14)).foregroundStyle(Palette.muted)
+                        PrimaryButton(title: "Mark as done & post", symbol: "paperplane.fill") {
+                            postWhenCompleted = true
+                            withAnimation { store.markCompleted(e.id) }
+                        }
+                    }
+                    .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.sand, in: RoundedRectangle(cornerRadius: Radius.compact, style: .continuous))
+                }
                 if going { PrimaryButton(title: "Open group chat", symbol: "bubble.left.and.bubble.right.fill", filled: false) { store.openChat(e.chatID) } }
                 if organizer {
+                    PrimaryButton(title: "Edit event", symbol: "pencil", filled: false) { showEdit = true }
+                    if e.reminderAt != nil && e.hasActiveReminder {
+                        PrimaryButton(title: "Remove call for people", symbol: "megaphone", filled: false) { store.clearReminder(e.id) }
+                    } else if !e.isFull && e.date > Date() {
+                        PrimaryButton(title: "Call for people", symbol: "megaphone.fill", filled: false) { showReminder = true }
+                    }
                     PrimaryButton(title: "Mark as completed", symbol: "checkmark.seal.fill", filled: false) {
                         withAnimation { store.markCompleted(e.id) }
                     }
@@ -530,21 +634,39 @@ struct PostEventSheet: View {
     let event: Event
     @State private var metric: String?
     @State private var amount = ""
-    @State private var caption = ""
-    @State private var story = ""
+    @State private var caption: String
+    @State private var story: String
+    /// The pictures as they will be saved (first = cover), plus new ones picked here.
+    @State private var kept: [PhotoTile]
+    @State private var images: [UIImage] = []
+
+    /// A posted event opens in edit mode with what was posted. A new post starts with the event's own
+    /// description, so posting takes one tap; the organizer can change it.
+    init(event: Event) {
+        self.event = event
+        _kept = State(initialValue: event.photos)
+        if event.posted {
+            _caption = State(initialValue: event.caption)
+            _story = State(initialValue: event.story)
+            _metric = State(initialValue: event.impactSlug)
+            _amount = State(initialValue: event.impactAmount.map { String(format: "%g", $0) } ?? "")
+        } else {
+            let text = event.details.trimmingCharacters(in: .whitespacesAndNewlines)
+            _story = State(initialValue: text)
+            _caption = State(initialValue: String(text.prefix(140)))
+        }
+    }
+
+    private var isEdit: Bool { event.posted }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Share the result with your community. Everyone who took part can add photos afterwards.")
+                    Text(isEdit ? "Change what your community sees about this event. It keeps its place in the feed."
+                                : "Share the result with your community. Everyone who took part can add photos afterwards.")
                         .font(.app(15)).foregroundStyle(Palette.muted)
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
-                            ForEach(event.photos) { PhotoTileView(tile: $0).frame(width: 96, height: 96).clipShape(RoundedRectangle(cornerRadius: 14)) }
-                        }
-                    }
+                    PhotoEditor(kept: $kept, images: $images)
 
                     field("What did you achieve?", hint: "Pick what you measured and how much. Optional.") {
                         VStack(alignment: .leading, spacing: 8) {
@@ -562,27 +684,30 @@ struct PostEventSheet: View {
                             }
                         }
                     }
-                    field("Short description", hint: "Shown in the newsfeed · \(caption.count)/140") {
+                    field("Short description", hint: "Shown in the newsfeed · taken from your event description, change it if you like · \(caption.count)/140") {
                         TextField("One or two sentences", text: $caption, axis: .vertical).lineLimit(2...3)
                             .onChange(of: caption) { if caption.count > 140 { caption = String(caption.prefix(140)) } }
                             .fieldStyle()
                     }
-                    field("Your story", hint: "Shown on the news page. Tell what happened.") {
+                    field("Your story", hint: "Shown on the news page. This is your event description, change it if you want to tell how it went.") {
                         TextField("What was the day like? Who helped? What's next?", text: $story, axis: .vertical)
                             .lineLimit(6...14).fieldStyle()
                     }
 
-                    PrimaryButton(title: "Post to newsfeed", symbol: "paperplane.fill") {
+                    PrimaryButton(title: isEdit ? "Save changes" : "Post to newsfeed", symbol: isEdit ? "checkmark" : "paperplane.fill") {
                         let value = Double(amount.replacingOccurrences(of: ",", with: ".")).flatMap { $0 > 0 ? $0 : nil }
                         let impact = metric.flatMap { m in value.map { (slug: m, amount: $0) } }
-                        store.post(event.id, impact: impact, caption: caption, story: story); dismiss()
+                        if isEdit { store.updatePost(event.id, impact: impact, caption: caption, story: story) }
+                        else { store.post(event.id, impact: impact, caption: caption, story: story) }
+                        store.updateEventPhotos(event.id, keep: kept, images: images)
+                        dismiss()
                     }
                     .padding(.top, 4)
                 }
                 .padding(16)
             }
             .background(Palette.cream)
-            .navigationTitle("Post event").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(isEdit ? "Edit post" : "Post event").navigationBarTitleDisplayMode(.inline)
             .toolbar { CloseToolbarButton { dismiss() } }
         }
         .presentationDetents([.large])
@@ -594,62 +719,6 @@ struct PostEventSheet: View {
             content()
             Text(hint).font(.app(12)).foregroundStyle(Palette.muted)
         }
-    }
-}
-
-/// Pushed screen with the same layout as "New request": coloured banner, big title, icon rows, pinned button.
-struct CreateEventView: View {
-    @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    @State private var title = ""
-    @State private var communityID = ""
-    @State private var type: EventType = .cleanup
-    @State private var date = Calendar.current.date(byAdding: .day, value: 7, to: Date())!
-    @State private var place = ""
-    @State private var details = ""
-    @FocusState private var titleFocused: Bool
-
-    private var canPost: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                CreateHero(symbol: type.symbol, colors: type.gradient)
-                VStack(alignment: .leading, spacing: 22) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(EventType.allCases) { t in FilterChip(title: t.rawValue, symbol: t.symbol, selected: type == t) { type = t } }
-                        }
-                        .padding(.horizontal, 16)
-                    }
-                    .padding(.horizontal, -16)
-
-                    TextField("What are you organizing?", text: $title, axis: .vertical)
-                        .font(.screenTitle).foregroundStyle(Palette.ink).focused($titleFocused).lineLimit(1...3)
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        CreateRow(symbol: "calendar") {
-                            DatePicker("", selection: $date, in: Date()...).labelsHidden().datePickerStyle(.compact).tint(Palette.primary)
-                            Spacer(minLength: 0)
-                        }
-                        CreateRow(symbol: "mappin.and.ellipse") { TextField("Where? Meeting point", text: $place) }
-                    }
-
-                    FieldLabel(title: "Post in") { CommunityPicker(selection: $communityID) }
-
-                    DescriptionBox(placeholder: "What should people know or bring?", text: $details)
-                }
-                .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 24)
-            }
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .background(Palette.cream)
-        .navigationTitle("New event").navigationBarTitleDisplayMode(.inline)
-        .createBottomBar("Create event", symbol: "calendar.badge.plus", enabled: canPost) {
-            store.createEvent(title: title.trimmingCharacters(in: .whitespaces), communityID: communityID, type: type, date: date, place: place, details: details)
-            dismiss()
-        }
-        .onAppear { titleFocused = true }
     }
 }
 

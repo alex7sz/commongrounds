@@ -35,6 +35,33 @@ class EventCreate(BaseModel):
         return self
 
 
+class EventUpdate(BaseModel):
+    """Partial edit of a planned event: only the fields that are sent change (explicit null clears)."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=5000)
+    starts_at: datetime | None = None
+    place: str | None = Field(default=None, max_length=200)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lon: float | None = Field(default=None, ge=-180, le=180)
+    type: str | None = Field(default=None, max_length=50)
+    capacity: int | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def _check(self) -> "EventUpdate":
+        if ("lat" in self.model_fields_set) != ("lon" in self.model_fields_set) or (
+            (self.lat is None) != (self.lon is None)
+        ):
+            raise ValueError("lat and lon must be given together")
+        if "name" in self.model_fields_set and self.name is None:
+            raise ValueError("name cannot be cleared")
+        return self
+
+
+class ReminderIn(BaseModel):
+    message: str | None = Field(default=None, max_length=280)
+
+
 class EventStatusUpdate(BaseModel):
     status: Literal["planned", "took_place", "cancelled", "open", "done"]
 
@@ -90,6 +117,11 @@ class EventOut(BaseModel):
     posted_at: datetime | None
     caption: str | None
     story: str | None
+    # "Call for people": set while the organizer asks the community for more participants.
+    reminder_at: datetime | None = None
+    reminder_message: str | None = None
+    # Free places left (capacity minus joined participants); None when there is no limit.
+    spots_left: int | None = None
     impacts: list[Impact]
     reactions: dict[str, int]
     my_reactions: list[str]

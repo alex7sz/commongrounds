@@ -56,7 +56,7 @@ extension Store {
         meID = ""
         charityProfile = nil
         users = []; communities = []; joined = []; selected = []
-        events = []; wanted = []; offers = []; chats = []
+        events = []; exchangePosts = []; wanted = []; offers = []; chats = []
         chatPath = []; tab = .feed
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -78,7 +78,7 @@ extension Store {
         loadedChats = []; seenMessageIDs = []; lastMessageAt = [:]
         meID = "me"
         users = MockData.users; communities = MockData.communities; joined = ["munich", "freimann", "running"]
-        selected = []; events = MockData.events; wanted = MockData.wanted; offers = MockData.offers
+        selected = []; events = MockData.events; exchangePosts = []; wanted = MockData.wanted; offers = MockData.offers
         charityProfile = nil
         chats = MockData.chats; impactTags = ImpactMetric.defaults
         chatPath = []; tab = .feed
@@ -170,17 +170,22 @@ extension Store {
         selected = selected.intersection(Set(joined))
         impactTags = tags.map { ImpactMetric(slug: $0.slug, name: $0.name, unit: $0.unit) }
 
-        var newEvents: [Event] = [], newWanted: [WantedRequest] = [], newOffers: [OfferItem] = []
+        var newEvents: [Event] = [], newWanted: [WantedRequest] = [], newOffers: [OfferItem] = [], newExchange: [Event] = []
         for p in posts {
             p.participants.forEach { remember($0.id, $0.name) }
             guard let communityID = localCommunityID[p.communityId] else { continue }
             switch p.kind {
-            case "need": if p.status == "open" { newWanted.append(wanted(from: p, communityID: communityID)) }
-            case "offer": if p.status == "open" { newOffers.append(offer(from: p, communityID: communityID)) }
+            case "need":
+                if p.status == "open" { newWanted.append(wanted(from: p, communityID: communityID)) }
+                newExchange.append(event(from: p, communityID: communityID))
+            case "offer":
+                if p.status == "open" { newOffers.append(offer(from: p, communityID: communityID)) }
+                newExchange.append(event(from: p, communityID: communityID))
             default: newEvents.append(event(from: p, communityID: communityID))
             }
         }
         events = newEvents
+        exchangePosts = newExchange
         wanted = newWanted.sorted { $0.id > $1.id }
         offers = newOffers
 
@@ -216,8 +221,12 @@ extension Store {
                       longitude: p.lon ?? comm?.longitude ?? AppConfig.defaultLocation.lon,
                       type: type, attendeeIDs: p.participants.filter { $0.status == "accepted" }.map(\.id),
                       chatID: p.chatId ?? "")
-        e.status = p.status == "took_place" ? .completed : p.status == "cancelled" ? .cancelled : .upcoming
+        e.status = (p.status == "took_place" || p.status == "done") ? .completed : p.status == "cancelled" ? .cancelled : .upcoming
+        e.exchange = p.kind == "need" ? .need : p.kind == "offer" ? .offer : nil
         e.posted = p.postedAt != nil
+        e.capacity = p.capacity
+        e.reminderAt = p.reminderAt
+        e.reminderMessage = p.reminderMessage ?? ""
         e.organizerIsCharity = p.organizerIsCharity ?? false
         e.postedAt = p.postedAt
         // Uploaded photos. Seeded demo events without uploads keep the bundled photos of their type.
@@ -227,6 +236,8 @@ extension Store {
             e.photos = MockData.tiles(type, count: 3)
         }
         e.impact = Store.impactLabel(events: nil, p.impacts)
+        e.impactSlug = p.impacts.first?.slug
+        e.impactAmount = p.impacts.first?.amount
         e.caption = p.caption ?? ""
         e.story = p.story ?? ""
         e.reactions = Dictionary(uniqueKeysWithValues: p.reactions.compactMap { k, v in Reaction(api: k).map { ($0, v) } })
@@ -443,6 +454,6 @@ extension Store {
     }
 
     func photoTiles(_ photos: [APIPhoto], seed: Int) -> [PhotoTile] {
-        photos.enumerated().map { i, p in PhotoTile(symbol: "photo", gradientIndex: seed + i, url: p.url) }
+        photos.enumerated().map { i, p in PhotoTile(symbol: "photo", gradientIndex: seed + i, url: p.url, serverID: p.id) }
     }
 }

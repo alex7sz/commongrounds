@@ -30,6 +30,7 @@ def _snapshot(db):
             "GROUP BY kind, status ORDER BY kind, status"
         ),
         "posted": one(f"SELECT count(*) FROM events WHERE id::text LIKE {SEED_ID} AND posted_at IS NOT NULL"),
+        "reminders": one(f"SELECT count(*) FROM events WHERE id::text LIKE {SEED_ID} AND reminder_at IS NOT NULL"),
         "impacts": rows(
             f"SELECT t.slug, i.amount FROM event_impact_tags i JOIN impact_tags t ON t.id = i.tag_id "
             f"WHERE i.event_id::text LIKE {SEED_ID} ORDER BY t.slug"
@@ -57,6 +58,7 @@ def test_seed_loads_and_is_idempotent(db):
 
     assert first == second
     assert first["users"] == 10
+    assert first["reminders"] == 1
     assert first["communities"] == 35
     assert first["slugs"] == 35
     assert first["kinds"] == [("city", 4), ("interest", 5), ("neighborhood", 26)]
