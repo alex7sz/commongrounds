@@ -137,6 +137,10 @@ Agent:
 - Hosting: GCP Cloud Run + Cloud SQL (db-f1-micro), secrets in Secret Manager, migrations as a Cloud Run
   Job before each deploy (`scripts/deploy.sh`).
 
+- 2026-11-29 One community page: `CommunityDetailView` is the single destination for every community tap (profile
+  cards, finder rows, community names on event/wanted/offered screens, chat origin card), opened with
+  `.opensCommunity(id)`. The member list is visible to members only; non-members see just the count (privacy).
+
 ## 2026-11-29: profile photos
 Team: people can set a profile photo. `users.photo_key` (V13) holds the object name in the same photo bucket
 (`users/<user>/<uuid>.<ext>`, public read, random keys like post photos). `PUT /me/photo` replaces it (the old

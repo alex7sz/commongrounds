@@ -271,6 +271,7 @@ struct EventCard: View {
                             HStack {
                                 Pill(text: store.community(e.communityID)?.name ?? "", symbol: store.community(e.communityID)?.symbol,
                                      tint: store.community(e.communityID)?.tint ?? Palette.primary)
+                                    .opensCommunity(e.communityID)
                                 Spacer()
                                 if let distance {
                                     Label(distance, systemImage: "location.fill").font(.app(13, .semibold)).foregroundStyle(Palette.muted)
@@ -354,6 +355,7 @@ struct EventDetailView: View {
                         Text(e.title).font(.screenTitle).foregroundStyle(Palette.ink)
                         HStack(spacing: 6) {
                             Text(store.community(e.communityID)?.name ?? "").font(.app(14, .semibold)).foregroundStyle(Palette.primary)
+                                .opensCommunity(e.communityID)
                             Text("·").foregroundStyle(Palette.muted)
                             Text("\(e.date.dayLabel) · \(e.postedAt?.ago ?? "")").font(.app(14)).foregroundStyle(Palette.muted)
                         }
@@ -497,6 +499,7 @@ struct EventDetailView: View {
             InfoRow(symbol: "calendar", text: "\(e.date.dayLabel) · \(e.date.timeLabel)")
             InfoRow(symbol: "mappin.and.ellipse", text: e.place)
             InfoRow(symbol: store.community(e.communityID)?.symbol ?? "leaf.fill", text: store.community(e.communityID)?.name ?? "")
+                .opensCommunity(e.communityID)
             PersonRow(user: store.user(e.organizerID), label: "Organized by",
                       onMessage: e.organizerID == store.meID ? nil : { store.openDirectChat(with: e.organizerID) })
         }

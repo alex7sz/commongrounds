@@ -75,6 +75,8 @@ struct ProfileView: View {
             }
         }
         .background(Palette.cream.ignoresSafeArea())
+        // a community page's Chat button closes my own profile too, so the chat is visible
+        .onChange(of: OpenCommunityPages.shared.closeAllToken) { if isMe { close() } }
         .sheet(isPresented: $showFinder) { CommunityFinderView() }
         .sheet(item: $managing) { ManageCommunityView(communityID: $0.id) }
     }
@@ -214,6 +216,7 @@ struct ProfileView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .opensCommunity(c.id)
         .contextMenu {
             if c.isAdmin {
                 Button("Manage community", systemImage: "gearshape") { managing = c }

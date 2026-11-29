@@ -144,6 +144,7 @@ struct WantedDetailView: View {
                             if !s.place.isEmpty { InfoRow(symbol: "mappin.and.ellipse", text: s.place) }
                             InfoRow(symbol: "clock", text: s.when)
                             InfoRow(symbol: store.community(s.communityID)?.symbol ?? "leaf.fill", text: store.community(s.communityID)?.name ?? "")
+                                .opensCommunity(s.communityID)
                         }
 
                         Text(s.details).font(.app(16)).foregroundStyle(Palette.ink).lineSpacing(4)

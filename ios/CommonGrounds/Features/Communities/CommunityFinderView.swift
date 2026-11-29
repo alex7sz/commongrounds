@@ -66,15 +66,9 @@ struct CommunityFinderView: View {
                 || (!query.isEmpty && c.name.localizedCaseInsensitiveContains(query))
         }
     }
-    /// Outline of a community: stored in the backend (created in the app) or hard-coded for the seeded ones.
-    private func rings(_ c: Community) -> [[CLLocationCoordinate2D]]? {
-        if let stored = store.boundaries[c.id], !stored.isEmpty { return stored }
-        let fixed = c.kind == .city ? CityBoundaries.all[c.id] : DistrictBoundaries.all[c.id]
-        return fixed.map { [$0] }
-    }
-    private var mapCities: [Community] { onMap.filter { $0.kind == .city && rings($0) != nil } }
-    private var mapDistricts: [Community] { onMap.filter { $0.kind == .neighborhood && rings($0) != nil } }
-    private var mapPins: [Community] { onMap.filter { $0.kind == .interest || ($0.kind != .interest && rings($0) == nil) } }
+    private var mapCities: [Community] { onMap.filter { $0.kind == .city && store.rings(for: $0) != nil } }
+    private var mapDistricts: [Community] { onMap.filter { $0.kind == .neighborhood && store.rings(for: $0) != nil } }
+    private var mapPins: [Community] { onMap.filter { $0.kind == .interest || ($0.kind != .interest && store.rings(for: $0) == nil) } }
 
     private func center(of pts: [CLLocationCoordinate2D]) -> CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: pts.map(\.latitude).reduce(0, +) / Double(pts.count),
@@ -108,16 +102,7 @@ struct CommunityFinderView: View {
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbar { CloseToolbarButton { dismiss() } }
             .sheet(isPresented: $showCreate) { CreateCommunityView() }
-            .alert("You're the only admin", isPresented: Binding(
-                get: { store.leaveBlockedID != nil }, set: { if !$0 { store.leaveBlockedID = nil } }),
-                   presenting: store.leaveBlockedID.flatMap { store.community($0) }) { c in
-                if c.members <= 1 { Button("Delete community", role: .destructive) { store.deleteCommunity(c.id) } }
-                Button("OK", role: .cancel) {}
-            } message: { c in
-                Text(c.members <= 1
-                     ? "Nobody else is in “\(c.name)”, so you can't leave it. Delete it instead."
-                     : "Make another member admin first (Profile → Manage → Members), then you can leave “\(c.name)”.")
-            }
+            .leaveBlockedAlert()
             .onChange(of: onlyNew) {
                 if let id = focusedID, !results.contains(where: { $0.id == id }) { focusedID = nil; recenterOnUser() }
             }
@@ -182,7 +167,7 @@ struct CommunityFinderView: View {
 
     private func labelPosition(_ c: Community) -> CLLocationCoordinate2D {
         if c.id == "munich" { return CLLocationCoordinate2D(latitude: 48.105, longitude: 11.50) }
-        let pts = rings(c).map { Array($0.joined()) } ?? []
+        let pts = store.rings(for: c).map { Array($0.joined()) } ?? []
         guard !pts.isEmpty else { return CLLocationCoordinate2D(latitude: c.latitude, longitude: c.longitude) }
         return CLLocationCoordinate2D(latitude: pts.map(\.latitude).reduce(0, +) / Double(pts.count),
                                       longitude: pts.map(\.longitude).reduce(0, +) / Double(pts.count))
@@ -190,7 +175,7 @@ struct CommunityFinderView: View {
 
     /// The area to show for a community: its boundary for cities, a tight view for neighborhoods, a wider one for clubs.
     private func region(for c: Community) -> MKCoordinateRegion {
-        if let all = rings(c), case let pts = Array(all.joined()), let first = pts.first {
+        if let all = store.rings(for: c), case let pts = Array(all.joined()), let first = pts.first {
             var minLat = first.latitude, maxLat = first.latitude, minLon = first.longitude, maxLon = first.longitude
             for p in pts { minLat = min(minLat, p.latitude); maxLat = max(maxLat, p.latitude); minLon = min(minLon, p.longitude); maxLon = max(maxLon, p.longitude) }
             return MKCoordinateRegion(
@@ -218,7 +203,7 @@ struct CommunityFinderView: View {
         Map(position: $camera) {
             UserAnnotation()
             ForEach(mapDistricts) { c in
-                if let all = rings(c) {
+                if let all = store.rings(for: c) {
                     let joined = store.isJoined(c.id), focused = c.id == focusedID
                     ForEach(Array(all.enumerated()), id: \.offset) { _, pts in
                         MapPolygon(coordinates: pts)
@@ -228,7 +213,7 @@ struct CommunityFinderView: View {
                 }
             }
             ForEach(mapDistricts.filter { store.isJoined($0.id) || $0.id == focusedID }) { c in
-                if let all = rings(c), case let pts = Array(all.joined()), !pts.isEmpty {
+                if let all = store.rings(for: c), case let pts = Array(all.joined()), !pts.isEmpty {
                     Annotation("", coordinate: center(of: pts), anchor: .center) {
                         Text(c.name).font(.app(11, .bold)).foregroundStyle(Palette.primary)
                             .padding(.horizontal, 8).padding(.vertical, 3)
@@ -238,7 +223,7 @@ struct CommunityFinderView: View {
                 }
             }
             ForEach(mapCities) { c in
-                if let all = rings(c) {
+                if let all = store.rings(for: c) {
                     ForEach(Array(all.enumerated()), id: \.offset) { _, pts in
                         MapPolygon(coordinates: pts)
                             .foregroundStyle(Palette.primary.opacity(c.id == focusedID ? 0.22 : (store.isJoined(c.id) ? 0.16 : 0.07)))
@@ -306,6 +291,6 @@ struct CommunityFinderView: View {
         .padding(12).card()
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Palette.primary, lineWidth: focused ? 2 : 0))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .onTapGesture { focus(c) }
+        .opensCommunity(c.id)
     }
 }
