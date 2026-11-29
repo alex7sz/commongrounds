@@ -84,15 +84,9 @@ struct CommunityDetailView: View {
                 if joined { members = await store.members(of: communityID) }
             }
             .sheet(isPresented: $showManage) { ManageCommunityView(communityID: communityID) }
-            .alert("You're the only admin", isPresented: Binding(
-                get: { store.leaveBlockedID == communityID }, set: { if !$0 { store.leaveBlockedID = nil } })) {
-                if community.members <= 1 { Button("Delete community", role: .destructive) { store.deleteCommunity(communityID) } }
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(community.members <= 1
-                     ? "Nobody else is in “\(community.name)”, so you can't leave it. Delete it instead."
-                     : "Make another member admin first (Profile → Manage → Members), then you can leave “\(community.name)”.")
-            }
+            .leaveBlockedAlert(owner: communityID)
+            .onAppear { OpenCommunityPages.shared.appeared(communityID) }
+            .onDisappear { OpenCommunityPages.shared.disappeared(communityID) }
         } else {
             Color.clear.onAppear { dismiss() }
         }

@@ -102,16 +102,7 @@ struct CommunityFinderView: View {
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbar { CloseToolbarButton { dismiss() } }
             .sheet(isPresented: $showCreate) { CreateCommunityView() }
-            .alert("You're the only admin", isPresented: Binding(
-                get: { store.leaveBlockedID != nil }, set: { if !$0 { store.leaveBlockedID = nil } }),
-                   presenting: store.leaveBlockedID.flatMap { store.community($0) }) { c in
-                if c.members <= 1 { Button("Delete community", role: .destructive) { store.deleteCommunity(c.id) } }
-                Button("OK", role: .cancel) {}
-            } message: { c in
-                Text(c.members <= 1
-                     ? "Nobody else is in “\(c.name)”, so you can't leave it. Delete it instead."
-                     : "Make another member admin first (Profile → Manage → Members), then you can leave “\(c.name)”.")
-            }
+            .leaveBlockedAlert()
             .onChange(of: onlyNew) {
                 if let id = focusedID, !results.contains(where: { $0.id == id }) { focusedID = nil; recenterOnUser() }
             }

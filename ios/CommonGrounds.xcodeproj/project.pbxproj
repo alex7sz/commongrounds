@@ -29,6 +29,7 @@
 		590B627AFF2CAFA1B092B1F0 /* ManageCommunityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C07B91C5E7B35561862F9CBE /* ManageCommunityView.swift */; };
 		5DAF3FCB63AC46A313F3FC29 /* OpensProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0E7EE35FE65A098C65D1F15 /* OpensProfile.swift */; };
 		5DDE1C97FDE8E44F7862ECE5 /* PlaceSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB77E1B39370C24F61D9EF9A /* PlaceSearch.swift */; };
+		6BA2B1F974FB907E1CE02FF0 /* LeaveBlockedAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06F43EC6528FD8113AD8B839 /* LeaveBlockedAlert.swift */; };
 		6D80FEDD617A4677E73ACB11 /* WantedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62B735D5A4A882DD8FDC79A0 /* WantedView.swift */; };
 		71E2645A05096C7FD82C1BC7 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B04E9FF55ED8E72868C3DB2 /* AppConfig.swift */; };
 		739F0514047D7A09274D110B /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1210FFA2C5DF1374F82327B5 /* Notifications.swift */; };
@@ -85,6 +86,7 @@
 		005A7ECCE4FF4C8F294556C8 /* EventsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventsView.swift; sourceTree = "<group>"; };
 		01277A6F789C2916F378B271 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		03B88FEDD825EACD43DFA936 /* WalkthroughUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkthroughUITests.swift; sourceTree = "<group>"; };
+		06F43EC6528FD8113AD8B839 /* LeaveBlockedAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaveBlockedAlert.swift; sourceTree = "<group>"; };
 		07E29C94968AF1B189090C45 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		0A8D50BDC6899B0DA84F97D4 /* CommonGroundsTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CommonGroundsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		0F85A7EE2D786B3272F32E6C /* Geist-ExtraBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Geist-ExtraBold.ttf"; sourceTree = "<group>"; };
@@ -325,6 +327,7 @@
 				E00C76B1DFF5DD5E60A69B1D /* CommunityMap.swift */,
 				B9282B0CBF88B3D35E871C04 /* CommunityPageContent.swift */,
 				7DE7E32848EE8A3C82A350BC /* CreateCommunityView.swift */,
+				06F43EC6528FD8113AD8B839 /* LeaveBlockedAlert.swift */,
 				C07B91C5E7B35561862F9CBE /* ManageCommunityView.swift */,
 				B0E7EE35FE65A098C65D1F15 /* OpensProfile.swift */,
 				EB77E1B39370C24F61D9EF9A /* PlaceSearch.swift */,
@@ -539,6 +542,7 @@
 				A8ED777DAF1DB1C0C2FD377F /* EventsView.swift in Sources */,
 				BA59408788BBEE6C127F4020 /* ExchangeView.swift in Sources */,
 				8FB945A280D311CCF3ECA762 /* Interests.swift in Sources */,
+				6BA2B1F974FB907E1CE02FF0 /* LeaveBlockedAlert.swift in Sources */,
 				9C96ED8463034AAE50B7A658 /* LiveChatSocket.swift in Sources */,
 				01084F7DABE43D8C753E893D /* LocationProvider.swift in Sources */,
 				3AD35D0DCE099C5499F02747 /* LoginView.swift in Sources */,
