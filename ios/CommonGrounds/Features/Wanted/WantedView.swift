@@ -19,7 +19,7 @@ struct WantedCard: View {
                         if let org = s.organization {
                             OrgLogo(name: org, size: 44)
                         } else {
-                            AvatarView(user: store.user(s.requesterID), size: 44)
+                            AvatarView(user: store.user(s.requesterID), size: 44).opensProfile(s.requesterID)
                         }
                         Text(s.organization ?? (mine ? "You" : store.user(s.requesterID).name))
                             .font(.app(14, .semibold)).foregroundStyle(Palette.ink).lineLimit(2)
@@ -154,7 +154,7 @@ struct WantedDetailView: View {
                                     HStack(spacing: 14) {
                                         ForEach(s.helperIDs, id: \.self) { id in
                                             VStack(spacing: 4) {
-                                                AvatarView(user: store.user(id), size: 48)
+                                                AvatarView(user: store.user(id), size: 48).opensProfile(id)
                                                 Text(store.user(id).firstName).font(.app(12)).foregroundStyle(Palette.muted)
                                             }
                                         }
@@ -182,7 +182,7 @@ struct WantedDetailView: View {
                                     Text("Offers to confirm").font(.sectionTitle).foregroundStyle(Palette.ink)
                                     ForEach(s.pendingHelperIDs, id: \.self) { id in
                                         HStack(spacing: 12) {
-                                            AvatarView(user: store.user(id), size: 40)
+                                            AvatarView(user: store.user(id), size: 40).opensProfile(id)
                                             Text(store.user(id).name).font(.app(15, .semibold)).foregroundStyle(Palette.ink)
                                             Spacer()
                                             Button { store.presentChat("chat-\(s.id)-\(id)") } label: {
@@ -215,7 +215,7 @@ struct WantedDetailView: View {
                                 if i > 0 { Rectangle().fill(Palette.line).frame(height: 1).padding(.leading, 62) }
                                 NavigationLink(value: OfferRef(id: o.id)) {
                                     HStack(spacing: 12) {
-                                        AvatarView(user: store.user(o.ownerID), size: 38)
+                                        AvatarView(user: store.user(o.ownerID), size: 38).opensProfile(o.ownerID)
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(o.title).font(.app(15, .semibold)).foregroundStyle(Palette.ink).lineLimit(1)
                                             Text("\(store.user(o.ownerID).firstName) · \(o.distance)").font(.app(12)).foregroundStyle(Palette.muted)

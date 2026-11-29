@@ -406,7 +406,7 @@ struct ChatView: View {
     private func bubble(_ m: Message) -> some View {
         let mine = m.senderID == store.meID
         return HStack(alignment: .bottom, spacing: 8) {
-            if mine { Spacer(minLength: 50) } else { AvatarView(user: store.user(m.senderID), size: 34) }
+            if mine { Spacer(minLength: 50) } else { AvatarView(user: store.user(m.senderID), size: 34).opensProfile(m.senderID) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
                 if !mine { Text(store.user(m.senderID).firstName).font(.app(12, .semibold)).foregroundStyle(Palette.muted) }
                 Text(m.text).font(.app(17))

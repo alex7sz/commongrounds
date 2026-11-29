@@ -110,9 +110,10 @@ struct EventsView: View {
                                               forYou: scope == 0 ? store.matches(event: e).first : nil)
                                 }
                                 if !pastEvents.isEmpty {
-                                    Text("Past events").font(.sectionTitle).foregroundStyle(Palette.ink)
+                                    Text("Completed").font(.sectionTitle).foregroundStyle(Palette.muted)
                                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 10)
-                                    ForEach(pastEvents) { e in EventCard(eventID: e.id) }
+                                    // done and cancelled events stay in the list (posted or not), at the very bottom and softened
+                                    ForEach(pastEvents) { e in EventCard(eventID: e.id).opacity(0.6).saturation(0.5) }
                                 }
                             }
                             .padding(.top, 2).padding(.bottom, 80)
@@ -132,6 +133,7 @@ struct EventsView: View {
             .task {
                 let d = UserDefaults.standard
                 if let id = d.string(forKey: "openEvent") { debugEvent = id }
+                if d.object(forKey: "eventsScope") != nil { try? await Task.sleep(for: .seconds(4)); scope = d.integer(forKey: "eventsScope") }
                 if d.bool(forKey: "openEventFilter") { showCalendar = true; try? await Task.sleep(for: .seconds(1)); showFilter = true }
             }
             #endif
@@ -287,6 +289,8 @@ struct EventCard: View {
                     Text("\(e.attendeeIDs.count) going").font(.app(13)).foregroundStyle(Palette.muted)
                     Spacer()
                     if e.status == .upcoming {
+                        // the organizer is always part of their own event: nothing to join
+                        if e.organizerID != store.meID {
                         Button { withAnimation(.snappy) { store.toggleAttend(e.id) } } label: {
                             Text(going ? "Going ✓" : "Join")
                                 .font(.app(14, .bold))
@@ -296,6 +300,7 @@ struct EventCard: View {
                                 .padding(8).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        }
                     } else {
                         Pill(text: e.posted ? "Posted" : "Completed", symbol: "checkmark.seal.fill", tint: Palette.moss)
                     }
@@ -325,6 +330,9 @@ struct EventDetailView: View {
             .background(Palette.cream)
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showPost) { PostEventSheet(event: e) }
+            #if DEBUG
+            .task { if UserDefaults.standard.bool(forKey: "openPostSheet") { try? await Task.sleep(for: .seconds(1)); showPost = true } }
+            #endif
             .sheet(isPresented: $showReminder) { ReminderSheet(event: e) }
             .navigationDestination(isPresented: $showEdit) { EventFormView(editing: e) }
             .onChange(of: e.status) {
@@ -339,10 +347,7 @@ struct EventDetailView: View {
         let going = e.attendeeIDs.contains(store.meID)
         return ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 12) {
-                    PhotoCarousel(event: e)
-                    photoRow(e, canAdd: going).padding(.horizontal, 16)
-                }
+                PhotoCarousel(event: e)
 
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -395,6 +400,10 @@ struct EventDetailView: View {
         }
         .ignoresSafeArea(edges: .top)
         .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar {
+            // in the top bar, in line with the back arrow: the bar covers the photo, so only a bar item receives taps
+            if going { ToolbarItem(placement: .topBarTrailing) { AddPhotosButton(eventID: e.id, icon: true) } }
+        }
     }
 
     private func photoRow(_ e: Event, canAdd: Bool) -> some View {
@@ -423,7 +432,8 @@ struct EventDetailView: View {
         .toolbar {
             // in the top bar, in line with the back arrow (a real bar item, so it always receives taps)
             if e.status == .upcoming && !e.isPastDue {
-                ToolbarItem(placement: .topBarTrailing) { joinButton(e) }
+                // not for the organizer: it is their own event
+                if e.organizerID != store.meID { ToolbarItem(placement: .topBarTrailing) { joinButton(e) } }
             } else if e.attendeeIDs.contains(store.meID) && !e.posted {
                 ToolbarItem(placement: .topBarTrailing) { AddPhotosButton(eventID: e.id, prominent: true) }
             }
@@ -510,7 +520,7 @@ struct EventDetailView: View {
                 HStack(spacing: 14) {
                     ForEach(e.attendeeIDs, id: \.self) { id in
                         VStack(spacing: 4) {
-                            AvatarView(user: store.user(id), size: 48)
+                            AvatarView(user: store.user(id), size: 48).opensProfile(id)
                             Text(store.user(id).firstName).font(.app(12)).foregroundStyle(Palette.muted)
                         }
                     }
@@ -562,7 +572,9 @@ struct EventDetailView: View {
 /// Full-width, swipeable photo header with a counter (like Airbnb's listing page).
 /// A tap opens the full-screen viewer.
 struct PhotoCarousel: View {
+    @Environment(Store.self) private var store
     let event: Event
+
     @State private var page = 0
     @State private var viewer: ViewerStart?
 
@@ -585,6 +597,18 @@ struct PhotoCarousel: View {
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .photoBadge()
                 .padding(14)
+        }
+        // who added the picture that is showing
+        .overlay(alignment: .bottomLeading) {
+            if event.photos.indices.contains(page), let id = event.photos[page].uploaderID {
+                HStack(spacing: 6) {
+                    AvatarView(user: store.user(id), size: 22).opensProfile(id)
+                    Text(id == store.meID ? "You" : store.user(id).name).font(.app(13, .semibold)).lineLimit(1)
+                }
+                .padding(.leading, 6).padding(.trailing, 12).padding(.vertical, 5)
+                .photoBadge()
+                .padding(14)
+            }
         }
         .fullScreenCover(item: $viewer) { v in
             PhotoViewer(photos: event.photos, start: v.index)
@@ -638,7 +662,6 @@ struct PostEventSheet: View {
     let event: Event
     @State private var metric: String?
     @State private var amount = ""
-    @State private var caption: String
     @State private var story: String
     /// The pictures as they will be saved (first = cover), plus new ones picked here.
     @State private var kept: [PhotoTile]
@@ -650,57 +673,49 @@ struct PostEventSheet: View {
         self.event = event
         _kept = State(initialValue: event.photos)
         if event.posted {
-            _caption = State(initialValue: event.caption)
-            _story = State(initialValue: event.story)
+            _story = State(initialValue: event.story.isEmpty ? event.caption : event.story)
             _metric = State(initialValue: event.impactSlug)
             _amount = State(initialValue: event.impactAmount.map { String(format: "%g", $0) } ?? "")
         } else {
-            let text = event.details.trimmingCharacters(in: .whitespacesAndNewlines)
-            _story = State(initialValue: text)
-            _caption = State(initialValue: String(text.prefix(140)))
+            _story = State(initialValue: event.details.trimmingCharacters(in: .whitespacesAndNewlines))
         }
     }
 
     private var isEdit: Bool { event.posted }
 
+    /// The short text of the feed card is the start of the story, unless the story was left as it was.
+    private var caption: String {
+        let text = story.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isEdit, text == event.story.trimmingCharacters(in: .whitespacesAndNewlines), !event.caption.isEmpty { return event.caption }
+        return String(text.prefix(140))
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text(isEdit ? "Change what your community sees about this event. It keeps its place in the feed."
-                                : "Share the result with your community. Everyone who took part can add photos afterwards.")
-                        .font(.app(15)).foregroundStyle(Palette.muted)
-                    if !isEdit, event.photos.contains(where: { $0.serverID != nil }) {
-                        Label("The photos uploaded to this event are already included. Remove the ones you don't want, reorder them, or add more.",
-                              systemImage: "photo.on.rectangle.angled")
-                            .font(.app(13, .semibold)).foregroundStyle(Palette.muted)
-                    }
+                VStack(alignment: .leading, spacing: 20) {
                     PhotoEditor(kept: $kept, images: $images)
 
-                    field("What did you achieve?", hint: "Pick what you measured and how much. Optional.") {
-                        VStack(alignment: .leading, spacing: 8) {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack {
-                                    ForEach(store.impactTags) { t in
-                                        FilterChip(title: t.name, symbol: t.symbol, selected: metric == t.slug) {
-                                            metric = metric == t.slug ? nil : t.slug
-                                        }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("What happened?").font(.app(13, .bold)).foregroundStyle(Palette.ink)
+                        TextField("Tell your community how it went", text: $story, axis: .vertical)
+                            .lineLimit(4...10).fieldStyle()
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Impact (optional)").font(.app(13, .bold)).foregroundStyle(Palette.ink)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack {
+                                ForEach(store.impactTags) { t in
+                                    FilterChip(title: t.name, symbol: t.symbol, selected: metric == t.slug) {
+                                        metric = metric == t.slug ? nil : t.slug
                                     }
                                 }
                             }
-                            if let unit = store.impactTags.first(where: { $0.slug == metric })?.unit {
-                                TextField("How many \(unit)?", text: $amount).keyboardType(.decimalPad).fieldStyle()
-                            }
                         }
-                    }
-                    field("Short description", hint: "Shown in the newsfeed · taken from your event description, change it if you like · \(caption.count)/140") {
-                        TextField("One or two sentences", text: $caption, axis: .vertical).lineLimit(2...3)
-                            .onChange(of: caption) { if caption.count > 140 { caption = String(caption.prefix(140)) } }
-                            .fieldStyle()
-                    }
-                    field("Your story", hint: "Shown on the news page. This is your event description, change it if you want to tell how it went.") {
-                        TextField("What was the day like? Who helped? What's next?", text: $story, axis: .vertical)
-                            .lineLimit(6...14).fieldStyle()
+                        if let unit = store.impactTags.first(where: { $0.slug == metric })?.unit {
+                            TextField("How many \(unit)?", text: $amount).keyboardType(.decimalPad).fieldStyle()
+                        }
                     }
 
                     PrimaryButton(title: isEdit ? "Save changes" : "Post to newsfeed", symbol: isEdit ? "checkmark" : "paperplane.fill") {
@@ -709,6 +724,8 @@ struct PostEventSheet: View {
                         if isEdit { store.updatePost(event.id, impact: impact, caption: caption, story: story) }
                         else { store.post(event.id, impact: impact, caption: caption, story: story) }
                         store.updateEventPhotos(event.id, keep: kept, images: images)
+                        // a new post: show it where it was posted to
+                        if !isEdit { store.tab = .feed }
                         dismiss()
                     }
                     .padding(.top, 4)
@@ -721,14 +738,6 @@ struct PostEventSheet: View {
         }
         .presentationDetents([.large])
     }
-
-    private func field<C: View>(_ title: String, hint: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.app(13, .bold)).foregroundStyle(Palette.ink)
-            content()
-            Text(hint).font(.app(12)).foregroundStyle(Palette.muted)
-        }
-    }
 }
 
 /// Picks up to 5 photos from the library and adds them to an event (uploaded in live mode).
@@ -737,6 +746,8 @@ struct AddPhotosButton: View {
     let eventID: String
     /// A text button for the top bar, in the place of "Join" on an event that is over.
     var prominent = false
+    /// Only an icon, for the top bar.
+    var icon = false
     @State private var items: [PhotosPickerItem] = []
 
     var body: some View {
@@ -758,7 +769,13 @@ struct AddPhotosButton: View {
     }
 
     @ViewBuilder private var picker: some View {
-        if prominent {
+        if icon {
+            PhotosPicker(selection: $items, maxSelectionCount: 5, matching: .images) {
+                // an icon only: the top bar draws its own round background
+                Image(systemName: "photo.badge.plus").font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.ink)
+            }
+            .buttonStyle(.plain).accessibilityLabel("Add photos")
+        } else if prominent {
             PhotosPicker(selection: $items, maxSelectionCount: 5, matching: .images) {
                 // text only: the top bar turns a Label into just its icon
                 Text("Add photos").font(.app(15, .bold)).foregroundStyle(Palette.onPrimary).padding(.horizontal, 8)

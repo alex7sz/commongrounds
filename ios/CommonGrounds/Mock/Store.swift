@@ -378,14 +378,15 @@ final class Store {
     }
 
     private func newTiles(_ images: [UIImage], after count: Int) -> [PhotoTile] {
-        images.enumerated().map { PhotoTile(symbol: "photo", gradientIndex: count + $0.offset, uiImage: $0.element) }
+        images.enumerated().map { PhotoTile(symbol: "photo", gradientIndex: count + $0.offset, uiImage: $0.element, uploaderID: meID) }
     }
 
     /// Live: deletes the pictures that were removed, saves the new order, then uploads the new ones.
     private func syncPhotos(_ id: String, original: [PhotoTile], keep: [PhotoTile], images: [UIImage]) {
-        let keepIDs = Set(keep.map(\.id))
-        let removedIDs = original.filter { !keepIDs.contains($0.id) }.compactMap(\.serverID)
-        let changedOrder = keep.map(\.id) != original.map(\.id).filter(keepIDs.contains)
+        // match by the photo's own key: the tiles are built again whenever the events are loaded
+        let keepKeys = Set(keep.map(\.key))
+        let removedIDs = original.filter { !keepKeys.contains($0.key) }.compactMap(\.serverID)
+        let changedOrder = keep.map(\.key) != original.map(\.key).filter(keepKeys.contains)
         guard !removedIDs.isEmpty || changedOrder || !images.isEmpty else { return }
         let order = keep.compactMap(\.serverID)
         perform { api in

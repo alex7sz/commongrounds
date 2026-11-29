@@ -12,6 +12,8 @@ struct User: Identifiable, Hashable {
         name.split(separator: " ").prefix(2).compactMap { $0.first }.map(String.init).joined()
     }
     var firstName: String { String(name.split(separator: " ").first ?? "") }
+    /// The bundled profile picture of the demo people, found by first name ("avatar-lena"). nil for everyone else.
+    var avatarImage: UIImage? { UIImage(named: "avatar-" + firstName.lowercased()) }
 }
 
 enum CommunityKind: String, CaseIterable, Identifiable {
@@ -100,6 +102,10 @@ struct PhotoTile: Identifiable, Hashable {
     var uiImage: UIImage? = nil
     /// The photo's id on the backend (live mode), needed to reorder or delete it.
     var serverID: String? = nil
+    /// Who added the photo.
+    var uploaderID: String? = nil
+    /// Stays the same when the events are loaded again (`id` is new every time), so saved photos can be matched.
+    var key: String { serverID ?? id.uuidString }
     var c1: Color { Palette.gradients[gradientIndex % Palette.gradients.count].0 }
     var c2: Color { Palette.gradients[gradientIndex % Palette.gradients.count].1 }
 }

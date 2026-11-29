@@ -42,7 +42,7 @@ struct OfferTile: View {
 
             // bottom row like the request cards: who offers it, and the action
             HStack(spacing: 8) {
-                AvatarView(user: store.user(item.ownerID), size: 28)
+                AvatarView(user: store.user(item.ownerID), size: 28).opensProfile(item.ownerID)
                 Text(mine ? "You" : store.user(item.ownerID).name).font(.app(13, .semibold)).foregroundStyle(Palette.ink).lineLimit(1)
                 Spacer()
                 if mine {
@@ -203,7 +203,7 @@ struct OfferDetailView: View {
                     Text("Interested").font(.sectionTitle).foregroundStyle(Palette.ink)
                     ForEach(r.interestedIDs, id: \.self) { id in
                         HStack(spacing: 12) {
-                            AvatarView(user: store.user(id), size: 40)
+                            AvatarView(user: store.user(id), size: 40).opensProfile(id)
                             Text(store.user(id).name).font(.app(15, .semibold)).foregroundStyle(Palette.ink)
                             Spacer()
                             Button { store.presentChat("chat-\(r.id)-\(id)") } label: {
@@ -232,7 +232,7 @@ struct OfferDetailView: View {
 
     private func neededRow(_ w: WantedRequest) -> some View {
         HStack(spacing: 12) {
-            if let org = w.organization { OrgLogo(name: org, size: 38) } else { AvatarView(user: store.user(w.requesterID), size: 38) }
+            if let org = w.organization { OrgLogo(name: org, size: 38) } else { AvatarView(user: store.user(w.requesterID), size: 38).opensProfile(w.requesterID) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(w.title).font(.app(15, .semibold)).foregroundStyle(Palette.ink).lineLimit(1)
                 Text("\(w.organization ?? store.user(w.requesterID).name) · \(w.helperIDs.count) of \(w.needed) helping")

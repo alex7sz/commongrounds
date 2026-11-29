@@ -455,6 +455,6 @@ extension Store {
     }
 
     func photoTiles(_ photos: [APIPhoto], seed: Int) -> [PhotoTile] {
-        photos.enumerated().map { i, p in PhotoTile(symbol: "photo", gradientIndex: seed + i, url: p.url, serverID: p.id) }
+        photos.enumerated().map { i, p in PhotoTile(symbol: "photo", gradientIndex: seed + i, url: p.url, serverID: p.id, uploaderID: p.uploadedBy) }
     }
 }

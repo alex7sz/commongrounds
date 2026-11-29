@@ -9,6 +9,9 @@ struct AvatarView: View {
             if user.id == store.meID, let photo = store.profileImage {
                 Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill()).clipShape(Circle())
                     .frame(width: size, height: size)
+            } else if let image = user.avatarImage {
+                Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).clipShape(Circle())
+                    .frame(width: size, height: size)
             } else {
                 Text(user.initials)
                     .font(.app(size * 0.38, .semibold))
@@ -624,8 +627,11 @@ struct PersonRow: View {
     var onMessage: (() -> Void)? = nil
     var body: some View {
         HStack(spacing: 10) {
-            AvatarView(user: user, size: 26)
-            Text("\(label) \(user.name)").font(.app(15)).foregroundStyle(Palette.ink)
+            HStack(spacing: 10) {
+                AvatarView(user: user, size: 26)
+                Text("\(label) \(user.name)").font(.app(15)).foregroundStyle(Palette.ink)
+            }
+            .opensProfile(user.id)
             if let onMessage {
                 Spacer()
                 Button(action: onMessage) {
