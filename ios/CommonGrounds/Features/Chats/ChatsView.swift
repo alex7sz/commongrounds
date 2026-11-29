@@ -226,8 +226,9 @@ private struct ChatIdentityView: View {
         Group {
             switch chat.kind {
             case .event:
-                if let id = chat.originID, let event = store.event(id) {
-                    FilledImage(name: event.coverName)
+                // Same rule as EventCover: the first uploaded photo, else the type icon.
+                if let id = chat.originID, let first = store.event(id)?.photos.first {
+                    PhotoTileView(tile: first)
                 } else {
                     fallback
                 }
@@ -264,7 +265,10 @@ private struct OriginArtwork: View {
 
     var body: some View {
         Group {
-            if let name = imageName {
+            // Events: same rule as EventCover (first uploaded photo, else the type icon), sized for this thumbnail.
+            if chat.kind == .event, let first = chat.originID.flatMap({ store.event($0)?.photos.first }) {
+                Color.clear.overlay { PhotoTileView(tile: first) }.clipped()
+            } else if let name = imageName {
                 FilledImage(name: name)
             } else {
                 LinearGradient(colors: [chat.tint, chat.tint.opacity(0.62)], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -277,13 +281,11 @@ private struct OriginArtwork: View {
 
     private var imageName: String? {
         switch chat.kind {
-        case .event:
-            return chat.originID.flatMap { store.event($0)?.coverName }
         case .community:
             return chat.originID.flatMap { store.community($0)?.imageName }
         case .offered:
             return chat.originID.flatMap { store.offer($0)?.imageName }
-        case .wanted, .direct:
+        case .event, .wanted, .direct:
             return nil
         }
     }

@@ -353,11 +353,6 @@ extension Date {
     }
 }
 
-extension Event {
-    /// Stable cover photo per event, so cards don't all look the same.
-    var coverName: String { type.photoName(id.unicodeScalars.reduce(0) { $0 + Int($1.value) }) }
-}
-
 /// Navigation values to jump between an offer and a matching request.
 struct WantedRef: Hashable { let id: String }
 struct OfferRef: Hashable { let id: String }
